@@ -1,0 +1,1 @@
+{ "name": "@causix/shared", "private": true, "version": "1.0.0", "type": "module", "main": "schemas.js", "dependencies": { "zod": "^3.23.8" } }

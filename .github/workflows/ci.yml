@@ -1,0 +1,16 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Backend tests (pipeline + API)
+        run: npm test
+        env: { VERIFY_MODE: static, LLM_PROVIDERS: mock, ALLOW_LOCAL_REPOS: "true", RATE_LIMIT_RPM: "6000" }
+      - name: Frontend build
+        run: npm ci --prefix frontend && npm run build --prefix frontend

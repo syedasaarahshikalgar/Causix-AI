@@ -1,0 +1,89 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --color-void: #FFFFFF;
+  --color-page: #F7F8FA;
+  --color-panel: #FFFFFF;
+  --color-panel-raised: #F3F5F7;
+  --color-hairline: #E4E7EC;
+  --color-hairline-soft: #EEF1F4;
+  --color-text: #14171A;
+  --color-text-muted: #5B6472;
+  --color-text-dim: #8A93A1;
+  --color-signal: #3D6FE8;
+  --color-signal-dim: rgba(61,111,232,0.08);
+  --color-pass: #16A34A;
+  --color-pass-dim: rgba(22,163,74,0.09);
+  --color-warn: #C2760A;
+  --color-warn-dim: rgba(194,118,10,0.09);
+  --color-crit: #DC2626;
+  --color-crit-dim: rgba(220,38,38,0.08);
+  --font-display: 'Space Grotesk', sans-serif;
+  --font-body: 'Inter', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--color-signal-dim);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-hairline);
+  border-radius: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@keyframes pulse-ring {
+  0% { transform: scale(0.9); opacity: 0.8; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+.pulse-ring::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 9999px;
+  border: 1.5px solid currentColor;
+  animation: pulse-ring 1.6s ease-out infinite;
+}
+
+@keyframes travel {
+  from { left: -14px; }
+  to { left: 100%; }
+}
+.rail-travel::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  left: 0;
+  width: 14px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-warn);
+  animation: travel 1.4s linear infinite;
+}
+
+@keyframes fadein {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.animate-fadein {
+  animation: fadein .25s ease;
+}

@@ -1,0 +1,31 @@
+{
+  "name": "@causix/backend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node scripts/test-pipeline.js && node scripts/test-api.js",
+    "test:pipeline": "node scripts/test-pipeline.js",
+    "test:api": "node scripts/test-api.js"
+  },
+  "dependencies": {
+    "@langchain/langgraph": "^0.2.74",
+    "@octokit/rest": "^21.1.1",
+    "cors": "^2.8.5",
+    "diff": "^5.2.0",
+    "dotenv": "^16.4.7",
+    "eslint": "^9.20.0",
+    "express": "^4.21.2",
+    "globals": "^15.14.0",
+    "jose": "^5.9.6",
+    "mongodb": "^6.12.0",
+    "playwright": "^1.50.0",
+    "socket.io": "^4.8.1",
+    "source-map": "^0.7.4",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": { "socket.io-client": "^4.8.1" }
+}
