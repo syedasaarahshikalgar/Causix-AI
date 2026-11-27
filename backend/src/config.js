@@ -6,6 +6,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 dotenv.config({ path: path.join(root, ".env") });
 const env = process.env;
 const list = (v, fallback) => (v ? v.split(",").map((s) => s.trim()).filter(Boolean) : fallback);
+const firebaseProjectId = env.FIREBASE_PROJECT_ID || "";
 
 export const config = {
   port: Number(env.PORT || 4000),
@@ -16,7 +17,8 @@ export const config = {
 
   mongoUri: env.MONGODB_URI || "",
   mongoDb: env.MONGODB_DB || "causix",
-  firebaseProjectId: env.FIREBASE_PROJECT_ID || "",
+  firebaseProjectId,
+  authProvider: env.AUTH_PROVIDER || (firebaseProjectId ? "firebase" : "local"),
 
   // LLM access always goes through llm/index.js, so switching provider is a config change.
   llmProviders: list(env.LLM_PROVIDERS, ["gemini", "groq", "ollama"]),

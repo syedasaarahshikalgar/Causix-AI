@@ -10,6 +10,51 @@ const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const altFromSrc = (src) => path.basename(src.split("?")[0]).replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ").trim() || "image";
 
+const SAFE_ARITHMETIC_EVALUATOR = String.raw`function evaluateArithmetic(expression) {
+  if (typeof expression !== "string" || expression.length > 512) throw new Error("Invalid expression");
+  const compact = expression.replace(/\s+/g, "");
+  const tokens = compact.match(/\d+(?:\.\d*)?|\.\d+|[()+\-*/%]/g);
+  if (!tokens || tokens.length > 256 || tokens.join("") !== compact) throw new Error("Invalid expression");
+
+  let index = 0;
+  function parseExpression() {
+    let value = parseTerm();
+    while (tokens[index] === "+" || tokens[index] === "-") {
+      const operator = tokens[index++];
+      const right = parseTerm();
+      value = operator === "+" ? value + right : value - right;
+    }
+    return value;
+  }
+  function parseTerm() {
+    let value = parseFactor();
+    while (["*", "/", "%"].includes(tokens[index])) {
+      const operator = tokens[index++];
+      const right = parseFactor();
+      value = operator === "*" ? value * right : operator === "/" ? value / right : value % right;
+    }
+    return value;
+  }
+  function parseFactor() {
+    const token = tokens[index++];
+    if (token === "+" || token === "-") {
+      const value = parseFactor();
+      return token === "-" ? -value : value;
+    }
+    if (token === "(") {
+      const value = parseExpression();
+      if (tokens[index++] !== ")") throw new Error("Invalid expression");
+      return value;
+    }
+    if (!token || !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(token)) throw new Error("Invalid expression");
+    return Number(token);
+  }
+
+  const value = parseExpression();
+  if (index !== tokens.length || !Number.isFinite(value)) throw new Error("Invalid expression");
+  return value;
+}`;
+
 /** Each rule returns { content, explanation } or null. */
 const RULES = {
   accessibility(bug, content) {
@@ -46,6 +91,17 @@ const RULES = {
     if (!loc?.line) return null;
     const lines = content.split("\n");
     const i = loc.line - 1;
+    if (/no-eval/.test(bug.title) && /function\s+appendValue\s*\(/.test(content) && /function\s+clearDisplay\s*\(/.test(content)) {
+      const call = (lines[i] ?? "").match(/^(\s*(?:const|let|var)\s+[$\w]+\s*=\s*)eval\s*\(\s*display\.value\s*\)(\s*;?\s*)$/);
+      if (!call || /function\s+evaluateArithmetic\s*\(/.test(content)) return null;
+      lines[i] = `${call[1]}evaluateArithmetic(display.value)${call[2]}`;
+      const updated = lines.join("\n").replace(
+        /function\s+calculate\s*\(/,
+        `${SAFE_ARITHMETIC_EVALUATOR}\n\nfunction calculate(`,
+      );
+      if (updated === lines.join("\n")) return null;
+      return { content: updated, explanation: "Replaced eval with a bounded arithmetic parser that accepts only calculator operators and numeric literals." };
+    }
     if (/no-debugger/.test(bug.title) && /^\s*debugger;?\s*$/.test(lines[i] ?? "")) {
       lines.splice(i, 1);
       return { content: lines.join("\n"), explanation: "Removed the leftover debugger statement." };

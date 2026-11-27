@@ -4,6 +4,7 @@ import { Search, Mic, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 import { listen, parseCommand, voiceSupported } from "@/lib/voice";
+import { api } from "@/lib/api";
 
 export function Topbar({ title, subtitle }) {
   const navigate = useNavigate();
@@ -28,7 +29,15 @@ export function Topbar({ title, subtitle }) {
       onResult: (text) => {
         const cmd = parseCommand(text);
         flash(`“${text}”`);
-        if (cmd.kind === "navigate") navigate(cmd.to);
+        if (cmd.kind === "scan") {
+          setToast(`Starting scan for ${cmd.repoUrl}…`);
+          api.post("/api/scans", { repoUrl: cmd.repoUrl })
+            .then(({ id }) => {
+              flash("Scan started");
+              navigate(`/monitor?scan=${encodeURIComponent(id)}`);
+            })
+            .catch((err) => flash(`Scan failed: ${err.message}`));
+        } else if (cmd.kind === "navigate") navigate(cmd.to);
         else window.dispatchEvent(new CustomEvent("causix:ask", { detail: cmd.text }));
       },
       onError: (e) => flash(e === "not-allowed" ? "Microphone permission was denied." : `Voice error: ${e}`),
@@ -49,7 +58,7 @@ export function Topbar({ title, subtitle }) {
         <span className="font-mono text-[10px] bg-panel-raised border border-hairline rounded px-1.5 text-text-dim">⌘K</span>
       </form>
 
-      <button onClick={toggleMic} title="Voice command (try: “show critical bugs”)" className={cn("w-8 h-8 rounded-full border flex items-center justify-center transition-colors relative", listening ? "bg-crit-dim border-crit text-crit pulse-ring" : "bg-panel border-hairline text-text-muted hover:border-signal hover:text-signal")}>
+      <button onClick={toggleMic} title="Voice command (try: “show critical bugs” or “run a scan on owner/repo”)" className={cn("w-8 h-8 rounded-full border flex items-center justify-center transition-colors relative", listening ? "bg-crit-dim border-crit text-crit pulse-ring" : "bg-panel border-hairline text-text-muted hover:border-signal hover:text-signal")}>
         <Mic className="w-[15px] h-[15px]" />
       </button>
 

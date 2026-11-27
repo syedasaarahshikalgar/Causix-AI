@@ -24,7 +24,7 @@ function GithubGlyph(props) {
 }
 
 const nav = [
-  { label: "Monitor", items: [{ to: "/", label: "Dashboard", icon: "grid" }, { to: "/launcher", label: "New scan", icon: "plus" }, { to: "/monitor", label: "Live monitor", icon: "terminal" }] },
+  { label: "Monitor", items: [{ to: "/dashboard", label: "Dashboard", icon: "grid" }, { to: "/launcher", label: "New scan", icon: "plus" }, { to: "/monitor", label: "Live monitor", icon: "terminal" }] },
   { label: "Findings", items: [{ to: "/explorer", label: "Error explorer", icon: "search", badge: true }, { to: "/fixer", label: "Code fixer", icon: "wrench" }, { to: "/regression", label: "Regression", icon: "trend" }] },
   { label: "Project", items: [{ to: "/github", label: "GitHub", icon: "github" }, { to: "/history", label: "History & trends", icon: "history" }, { to: "/settings", label: "Settings", icon: "settings" }] },
 ];
@@ -72,7 +72,7 @@ export function Sidebar() {
               <NavLink
                 key={item.to}
                 to={item.to}
-                end={item.to === "/"}
+                end={item.to === "/dashboard"}
                 className={({ isActive }) =>
                   cn(
                     "flex items-center gap-2.5 px-2.5 py-2 rounded-md text-[13px] font-medium text-text-muted transition-colors relative",

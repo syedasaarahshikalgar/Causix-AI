@@ -1,4 +1,4 @@
-// Thin fetch wrapper for the Causix backend. Adds the Firebase ID token when login is enabled.
+// Thin fetch wrapper for the Causix backend. Adds the active authentication token.
 export const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
 let tokenProvider = async () => null;

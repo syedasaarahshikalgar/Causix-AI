@@ -9,7 +9,7 @@
     "backend:dev": "npm run dev -w backend",
     "frontend": "npm run dev --prefix frontend",
     "setup": "npm install && npm install --prefix frontend && npx playwright install chromium",
-    "test": "npm test -w backend",
+    "test": "npm test -w backend && npm test --prefix frontend",
     "build": "npm run build --prefix frontend"
   }
 }

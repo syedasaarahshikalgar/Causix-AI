@@ -9,13 +9,13 @@ Explorer ──▶ Fault Localizer ──▶ Patcher ◀──▶ Verifier      
 
 | Layer | What |
 |---|---|
-| Frontend | React + Vite + Tailwind + shadcn-style components, Socket.io live feed, Firebase login, voice commands, PDF export |
+| Frontend | React + Vite + Tailwind + shadcn-style components, Socket.io live feed, local email/password authentication (Firebase optional), voice commands, PDF export |
 | Backend | Node + Express + Socket.io, LangGraph orchestrator, Playwright Explorer, ESLint / npm audit / source maps, Octokit |
 | Data | MongoDB Atlas (free tier) or an automatic JSON-file fallback |
 | AI | Gemini → Groq → Ollama → offline mock, behind one `generate()` function |
 | Sandbox | Docker (locked down) when available, otherwise a static preview that never executes repo code |
 
-Everything runs on free tiers. With **no keys at all** the app still works end to end (mock AI, file database, no login).
+Everything runs locally without paid services. With **no external keys** the app uses local email/password accounts, a JSON-file database, and mock AI.
 
 ## Run it on Windows (or macOS / Linux)
 
@@ -37,6 +37,8 @@ Everything runs on free tiers. With **no keys at all** the app still works end t
    ```
 5. Open http://localhost:5173 → **New scan** → paste a GitHub repo URL (and optionally a live URL).
 
+In Chrome or Edge, use the microphone button and say **“run a scan on owner/repo”** (or a GitHub repository URL) to launch a scan and open its live monitor. Other voice commands can navigate to sections or ask the chatbot a question.
+
 To try it without a repo of your own, see "Demo repository" below.
 
 ## Optional configuration (`backend/.env`)
@@ -44,7 +46,7 @@ To try it without a repo of your own, see "Demo repository" below.
 - **AI**: `GEMINI_API_KEY` (free at aistudio.google.com) and/or `GROQ_API_KEY`. Without them the Patcher still applies its built-in rule fixes (missing alt text, labels, undefined access, leftover `debugger`, `==`).
 - **MongoDB**: `MONGODB_URI` from a free Atlas cluster. Empty = `backend/data/db.json`.
 - **GitHub**: `GITHUB_TOKEN` (classic token, `repo` scope) lets Causix clone private repos and open **draft** PRs on `causix/fix-…` branches. Webhooks: point GitHub at `/api/github/webhook` with the secret from `GITHUB_WEBHOOK_SECRET`.
-- **Login**: create a Firebase project, enable Google / Email sign-in, set `FIREBASE_PROJECT_ID` (backend) and the `VITE_FIREBASE_*` values (frontend).
+- **Login**: by default, accounts are managed by the local backend at no service cost. Passwords are scrypt-hashed and stored in the ignored local data directory. This is intended for local development; current app records are shared by all local accounts, so do not expose this setup as a multi-user production service. Firebase remains optional: enable `Email/Password` in Firebase Authentication, add a Firebase web app, set its `apiKey`, `authDomain`, `projectId`, and `appId` as the `VITE_FIREBASE_*` values in `frontend/.env`, set `AUTH_PROVIDER=firebase` and the same project ID in `backend/.env`, then restart both servers.
 - **Sandbox**: install Docker Desktop and set nothing (`VERIFY_MODE=auto`). Without Docker, verification uses the static preview; bugs that need a live backend (failed API calls, broken routes) are then reported as *inconclusive* rather than falsely "fixed".
 
 ## Safety guardrails (enforced in code)
@@ -57,7 +59,7 @@ To try it without a repo of your own, see "Demo repository" below.
 ## Tests
 
 ```
-npm test            # pipeline test + API / Socket.io test against a seeded buggy shop (backend/test/sample-app)
+npm test            # backend pipeline/API/localizer tests and frontend voice-command tests
 ```
 
 The sample shop contains a crash, a failing API, a 404 link, a broken image, a missing alt, an unlabeled field and static lint problems. The test asserts they are found, localized, and that three are fixed and verified.

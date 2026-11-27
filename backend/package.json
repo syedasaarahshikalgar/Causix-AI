@@ -7,9 +7,12 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node scripts/test-pipeline.js && node scripts/test-api.js",
+    "test": "node scripts/test-pipeline.js && node scripts/test-api.js && node scripts/test-auth.js && node scripts/test-localizer.js && node scripts/test-patcher.js",
     "test:pipeline": "node scripts/test-pipeline.js",
-    "test:api": "node scripts/test-api.js"
+    "test:api": "node scripts/test-api.js",
+    "test:auth": "node scripts/test-auth.js",
+    "test:localizer": "node scripts/test-localizer.js",
+    "test:patcher": "node scripts/test-patcher.js"
   },
   "dependencies": {
     "@langchain/langgraph": "^0.2.74",

@@ -190,14 +190,35 @@ export async function lintFindings(repoDir, files) {
   return results.flatMap((r) => r.messages.map((m) => ({ file: path.relative(repoDir, r.filePath).split(path.sep).join("/"), line: m.line, rule: m.ruleId ?? "parse-error", message: m.message, fatal: m.fatal })));
 }
 
-function runAudit(repoDir) {
-  if (!fs.existsSync(path.join(repoDir, "package-lock.json"))) return Promise.resolve([]);
+export function runAudit(repoDir) {
+  if (!fs.existsSync(path.join(repoDir, "package-lock.json"))) {
+    return Promise.resolve({
+      vulnerabilities: [],
+      message: "npm audit skipped: package-lock.json is missing.",
+      level: "info",
+    });
+  }
   return new Promise((resolve) => {
-    execFile("npm", ["audit", "--json", "--package-lock-only"], { cwd: repoDir, timeout: 45000, maxBuffer: 8 * 1024 * 1024, shell: process.platform === "win32" }, (_e, stdout) => {
+    execFile("npm", ["audit", "--json", "--package-lock-only"], { cwd: repoDir, timeout: 45000, maxBuffer: 8 * 1024 * 1024, shell: process.platform === "win32" }, (error, stdout) => {
+      let report;
       try {
-        const vulns = Object.values(JSON.parse(stdout).vulnerabilities ?? {});
-        resolve(vulns.filter((v) => ["critical", "high"].includes(v.severity)).slice(0, 5));
-      } catch { resolve([]); }
+        report = JSON.parse(stdout);
+      } catch {
+        const reason = error?.message.split(/\r?\n/)[0] ?? "npm returned invalid JSON.";
+        return resolve({ vulnerabilities: [], message: `npm audit failed: ${reason}`, level: "error" });
+      }
+      if (report.error) {
+        const reason = report.error.summary ?? report.error.message ?? "npm reported an audit error.";
+        return resolve({ vulnerabilities: [], message: `npm audit failed: ${reason}`, level: "error" });
+      }
+      if (!report.vulnerabilities || typeof report.vulnerabilities !== "object" || Array.isArray(report.vulnerabilities)) {
+        const reason = error?.message.split(/\r?\n/)[0] ?? "npm returned no vulnerability data.";
+        return resolve({ vulnerabilities: [], message: `npm audit failed: ${reason}`, level: "error" });
+      }
+      const vulnerabilities = Object.values(report.vulnerabilities)
+        .filter((v) => ["critical", "high"].includes(v.severity))
+        .slice(0, 5);
+      resolve({ vulnerabilities, message: null, level: null });
     });
   });
 }
@@ -241,7 +262,9 @@ export async function localize({ scanId, repoDir, bugs }) {
   } catch (err) {
     say(`ESLint skipped: ${err.message.split("\n")[0]}`, "error");
   }
-  for (const v of await runAudit(repoDir)) {
+  const audit = await runAudit(repoDir);
+  if (audit.message) say(audit.message, audit.level);
+  for (const v of audit.vulnerabilities) {
     out.push(staticBug(scanId, { type: "static-audit", severity: v.severity, title: `Vulnerable dependency: ${v.name}`, description: `npm audit reports a ${v.severity} vulnerability in ${v.name}.`, location: { file: "package.json", method: "static-analysis", confidence: "high" }, rootCause: "A dependency has a known security advisory; upgrade it." }));
   }
 

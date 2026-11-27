@@ -1,5 +1,8 @@
-node_modules
-dist
+node_modules/
+**/node_modules/
 .env
-backend/data
-backend/workspace
+backend/.env
+frontend/.env
+backend/data/
+backend/workspace/
+frontend/dist/

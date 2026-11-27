@@ -9,7 +9,7 @@ import { ZodError } from "zod";
 import { config } from "./config.js";
 import { initStore } from "./store.js";
 import { bus } from "./events.js";
-import { authEnabled, verifyToken } from "./auth.js";
+import { authEnabled, authMode, verifyToken } from "./auth.js";
 import { dockerAvailable } from "./sandbox/preview.js";
 import { createApi, loadSettings, webhookHandler } from "./api.js";
 
@@ -26,7 +26,7 @@ app.post("/api/github/webhook", express.raw({ type: "*/*", limit: "5mb" }), webh
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/api/health", async (req, res) =>
-  res.json({ ok: true, store: config.mongoUri ? "mongodb" : "file", auth: authEnabled, llm: config.llmProviders, docker: await dockerAvailable(), time: new Date().toISOString() }),
+  res.json({ ok: true, store: config.mongoUri ? "mongodb" : "file", auth: authEnabled, authProvider: authMode, llm: config.llmProviders, docker: await dockerAvailable(), time: new Date().toISOString() }),
 );
 
 // Screenshots are loaded by <img> tags, which cannot send a bearer token. File names are unguessable ids.
@@ -59,7 +59,7 @@ bus.on("pipeline", (payload) => io.emit("pipeline", payload));
 
 server.listen(config.port, () => {
   console.log(`Causix AI backend on http://localhost:${config.port}`);
-  console.log(`  auth: ${authEnabled ? "Firebase" : "OPEN demo mode (set FIREBASE_PROJECT_ID to require login)"}`);
+  console.log(`  auth: ${authMode === "firebase" ? "Firebase" : authMode === "local" ? "local accounts (development)" : "OPEN demo mode"}`);
   console.log(`  llm:  ${config.llmProviders.join(" -> ")} -> mock fallback`);
   dockerAvailable().then((ok) => console.log(`  docker: ${ok ? "available" : "not found: verification uses the static preview"}`));
 });

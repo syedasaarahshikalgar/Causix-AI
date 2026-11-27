@@ -11,9 +11,28 @@ const ROUTES = [
   [/settings|guardrails/, "/settings"],
 ];
 
-/** text -> { kind: "navigate", to } | { kind: "ask", text } */
+function githubRepoUrl(value) {
+  const spoken = value.trim().replace(/^[`'"]|[`'"]$/g, "").replace(/[.,!?]+$/, "");
+  const githubUrl = spoken.match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/(.+)$/i);
+  const path = githubUrl?.[1] ?? spoken;
+  const parts = path.split("/").filter(Boolean);
+  if (parts.length < 2) return null;
+
+  const owner = parts[0];
+  const repo = parts[1].replace(/\.git$/i, "");
+  if (!/^[\w.-]+$/.test(owner) || !/^[\w.-]+$/.test(repo)) return null;
+  if (!githubUrl && parts.length !== 2) return null;
+  return `https://github.com/${owner}/${repo}`;
+}
+
+/** text -> scan | navigate | ask voice action */
 export function parseCommand(raw) {
   const t = raw.toLowerCase().trim().replace(/[.!?]$/, "");
+  const scan = t.match(/^(?:please\s+)?(?:run|start)\s+(?:a\s+)?scan(?:\s+(?:on\s+)?(?:repo(?:sitory)?\s+)?)?(.+)$/);
+  if (scan) {
+    const repoUrl = githubRepoUrl(scan[1]);
+    if (repoUrl) return { kind: "scan", repoUrl };
+  }
   const sev = t.match(/\b(critical|high|medium|low)\b/);
   if (sev && /(show|filter|list)/.test(t)) return { kind: "navigate", to: `/explorer?severity=${sev[1]}`, say: `Showing ${sev[1]} bugs` };
   const bug = t.match(/bug\s*(?:number\s*)?(\d{4})/);

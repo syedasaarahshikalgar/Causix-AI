@@ -6,7 +6,7 @@ import express from "express";
 import { z } from "zod";
 import { config } from "./config.js";
 import { store } from "./store.js";
-import { requireAuth, authEnabled } from "./auth.js";
+import { authenticateLocalUser, createLocalToken, createLocalUser, requireAuth, authEnabled, authMode } from "./auth.js";
 import { getHistory } from "./events.js";
 import { startScan, cancelScan, fixBug, countBugs } from "./graph/pipeline.js";
 import { computeRegression } from "./agents/regression.js";
@@ -54,6 +54,14 @@ const GuardrailsInput = z.object({
   blockDestructive: z.boolean(),
   maxRequestsPerMinute: z.number().int().min(1).max(600),
   maxRetries: z.number().int().min(1).max(3),
+});
+const LoginInput = z.object({
+  email: z.string().trim().email().max(254).transform((email) => email.toLowerCase()),
+  password: z.string().min(1).max(128),
+});
+const SignupInput = z.object({
+  email: z.string().trim().email().max(254).transform((email) => email.toLowerCase()),
+  password: z.string().min(8).max(128),
 });
 const NotificationsInput = z.object({ email: z.boolean(), critical: z.boolean(), failedVerification: z.boolean(), scanComplete: z.boolean() });
 const TriggersInput = z.object({ repoUrl: z.string(), liveUrl: z.string(), scanOnPush: z.boolean(), scanOnPr: z.boolean(), draftPrs: z.boolean() });
@@ -105,6 +113,17 @@ const oauthStates = new Set();
 export function createApi() {
   const r = express.Router();
 
+  r.post("/auth/signup", wrap(async (req, res) => {
+    const { email, password } = SignupInput.parse(req.body);
+    const user = await createLocalUser(email, password);
+    res.status(201).json({ user, token: await createLocalToken(user) });
+  }));
+  r.post("/auth/login", wrap(async (req, res) => {
+    const { email, password } = LoginInput.parse(req.body);
+    const user = await authenticateLocalUser(email, password);
+    res.json({ user, token: await createLocalToken(user) });
+  }));
+
   // GitHub OAuth redirect comes from the browser without our bearer token, so it is registered before auth.
   r.get("/github/callback", wrap(async (req, res) => {
     const { code, state } = req.query;
@@ -118,6 +137,7 @@ export function createApi() {
   }));
 
   r.use(requireAuth);
+  r.get("/auth/me", (req, res) => res.json({ user: req.user }));
 
   /* dashboard */
   r.get("/dashboard", wrap(async (req, res) => {

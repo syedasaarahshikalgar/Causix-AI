@@ -25,7 +25,7 @@ const children = [
   spawn("node", [path.join(here, "../test/sample-app/server.js"), String(APP_PORT)], { stdio: "ignore" }),
   spawn("node", [path.join(here, "../src/server.js")], {
     stdio: ["ignore", "ignore", "inherit"],
-    env: { ...process.env, PORT: String(API_PORT), DATA_DIR: path.join(tmp, "data"), WORK_DIR: path.join(tmp, "work"), ALLOW_LOCAL_REPOS: "true", VERIFY_MODE: "static", LLM_PROVIDERS: "mock", RATE_LIMIT_RPM: "6000", MONGODB_URI: "", FIREBASE_PROJECT_ID: "", GEMINI_API_KEY: "", GROQ_API_KEY: "" },
+    env: { ...process.env, PORT: String(API_PORT), DATA_DIR: path.join(tmp, "data"), WORK_DIR: path.join(tmp, "work"), ALLOW_LOCAL_REPOS: "true", VERIFY_MODE: "static", LLM_PROVIDERS: "mock", RATE_LIMIT_RPM: "6000", MONGODB_URI: "", AUTH_PROVIDER: "demo", FIREBASE_PROJECT_ID: "", GEMINI_API_KEY: "", GROQ_API_KEY: "" },
   }),
 ];
 
