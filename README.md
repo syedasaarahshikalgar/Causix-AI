@@ -1,82 +1,98 @@
 # Causix AI
 
-A multi-agent platform that **finds, locates, fixes and verifies** bugs in web apps.
+A local testing and debugging workspace for small web projects. Start one server, choose source code in the browser, and watch **Explorer → Fault Localizer → Patcher → Verifier** investigate real defects. LangGraph coordinates the stages and bounded patch retries.
 
-```
-Explorer ──▶ Fault Localizer ──▶ Patcher ◀──▶ Verifier      (LangGraph, structured JSON between agents)
- crawl        file + line          diff        sandbox re-test, max 3 retries
-```
+## Start locally
 
-| Layer | What |
-|---|---|
-| Frontend | React + Vite + Tailwind + shadcn-style components, Socket.io live feed, local email/password authentication (Firebase optional), voice commands, PDF export |
-| Backend | Node + Express + Socket.io, LangGraph orchestrator, Playwright Explorer, ESLint / npm audit / source maps, Octokit |
-| Data | MongoDB Atlas (free tier) or an automatic JSON-file fallback |
-| AI | Gemini → Groq → Ollama → offline mock, behind one `generate()` function |
-| Sandbox | Docker (locked down) when available, otherwise a static preview that never executes repo code |
+Install **Node.js 22.13+**, **Git**, and **Docker Desktop** (or Docker Engine on Linux). Start Docker and wait until its engine is running.
 
-Everything runs locally without paid services. With **no external keys** the app uses local email/password accounts, a JSON-file database, and mock AI.
+From this repository's root:
 
-## Run it on Windows (or macOS / Linux)
-
-1. Install [Node.js 20+](https://nodejs.org) and [Git](https://git-scm.com/download/win). Check with `node -v` and `git --version`.
-2. Open a terminal in this folder (the one that contains `package.json`) and run once:
-   ```
-   npm run setup
-   ```
-   (installs both apps and downloads Chromium for the Explorer)
-3. Copy the env templates (optional, only needed for AI / GitHub / login):
-   ```
-   copy backend\.env.example backend\.env
-   copy frontend\.env.example frontend\.env
-   ```
-4. Start the two servers in two terminals:
-   ```
-   npm run backend      # http://localhost:4000
-   npm run frontend     # http://localhost:5173
-   ```
-5. Open http://localhost:5173 → **New scan** → paste a GitHub repo URL (and optionally a live URL).
-
-In Chrome or Edge, use the microphone button and say **“run a scan on owner/repo”** (or a GitHub repository URL) to launch a scan and open its live monitor. Other voice commands can navigate to sections or ask the chatbot a question.
-
-To try it without a repo of your own, see "Demo repository" below.
-
-## Optional configuration (`backend/.env`)
-
-- **AI**: `GEMINI_API_KEY` (free at aistudio.google.com) and/or `GROQ_API_KEY`. Without them the Patcher still applies its built-in rule fixes (missing alt text, labels, undefined access, leftover `debugger`, `==`).
-- **MongoDB**: `MONGODB_URI` from a free Atlas cluster. Empty = `backend/data/db.json`.
-- **GitHub**: `GITHUB_TOKEN` (classic token, `repo` scope) lets Causix clone private repos and open **draft** PRs on `causix/fix-…` branches. Webhooks: point GitHub at `/api/github/webhook` with the secret from `GITHUB_WEBHOOK_SECRET`.
-- **Login**: by default, accounts are managed by the local backend at no service cost. Passwords are scrypt-hashed and stored in the ignored local data directory. This is intended for local development; current app records are shared by all local accounts, so do not expose this setup as a multi-user production service. Firebase remains optional: enable `Email/Password` in Firebase Authentication, add a Firebase web app, set its `apiKey`, `authDomain`, `projectId`, and `appId` as the `VITE_FIREBASE_*` values in `frontend/.env`, set `AUTH_PROVIDER=firebase` and the same project ID in `backend/.env`, then restart both servers.
-- **Sandbox**: install Docker Desktop and set nothing (`VERIFY_MODE=auto`). Without Docker, verification uses the static preview; bugs that need a live backend (failed API calls, broken routes) are then reported as *inconclusive* rather than falsely "fixed".
-
-## Safety guardrails (enforced in code)
-
-- robots.txt respected; non-GET/HEAD requests aborted in the browser; requests-per-minute cap.
-- Untrusted repos run only inside the locked-down Docker sandbox (no capabilities, 512 MB, 1 CPU, loopback port) or are not executed at all.
-- Patcher ↔ Verifier retries capped (default 3, max 3). Fix PRs are always drafts. Webhooks ignore `causix/` branches (no loops).
-- A patch is "verified" only if the original bug no longer reproduces **and** no new JS error appears on that page.
-
-## Tests
-
-```
-npm test            # backend pipeline/API/localizer tests and frontend voice-command tests
+```sh
+npm run setup
+npm run dev
 ```
 
-The sample shop contains a crash, a failing API, a 404 link, a broken image, a missing alt, an unlabeled field and static lint problems. The test asserts they are found, localized, and that three are fixed and verified.
+Open [http://127.0.0.1:5173](http://127.0.0.1:5173). `setup` installs both application packages and Playwright Chromium. Run it once, then use `npm run dev` normally. React, the API, live events, and screenshots share this address. Create a local account with your name, email, and a password (at least 10 characters), or log in with an existing account. Accounts and login sessions use SQLite automatically; no database server, cloud account, GitHub token, or AI key is required.
 
-## Demo repository
+Open the **Readiness and settings** gear in the toolbar if a prerequisite is missing. A stopped Docker daemon is reported before launch; start Docker and click **Recheck**. The first scan downloads the trusted `node:22-alpine` image, so an internet connection is needed initially. Vite dependency installation and public repository imports also need internet.
 
-`backend/test/sample-app` is the seeded app. Push it to a GitHub repo of your own (or `git init` it locally and set `ALLOW_LOCAL_REPOS=true`, then use a `file:///…` URL) to see a full run.
+If the address is occupied, open the existing Causix window or stop that process with Ctrl+C in its terminal. To choose another port:
 
-## Deploy (free)
-
-- **Frontend**: Vercel, root `frontend`, env `VITE_API_URL=https://<your-backend>`; `vercel.json` handles SPA routing.
-- **Backend**: Render / Railway / Fly using the root `Dockerfile`; set `CLIENT_ORIGIN` to the Vercel URL and `PUBLIC_API_URL` to the backend URL. Free hosts have no Docker-in-Docker, so verification runs in static mode there.
-
-## Project layout
-
+```sh
+CAUSIX_DEV_PORT=5174 npm run dev
 ```
-shared/     zod schemas shared by agents and API
-backend/    src/{agents,graph,sandbox,github,llm}, api.js, server.js, scripts/ (tests)
-frontend/   src/{pages,components,lib}
+
+Ctrl+C stops the server, browser work, and active sandbox containers. Unfinished records are marked interrupted after restart. Frontend edits reload automatically; restart `npm run dev` after backend changes.
+
+## Browser workflow
+
+1. **New scan** → choose **Sample**, **Local folder**, or **Public GitHub repository**.
+2. Import/inspect the source. Select a frontend subdirectory when needed. An optional running website URL must belong to that source; website-only scans are excluded.
+3. Launch to open that run’s **Overview** and follow live agent activity. Open its **Findings** tab for screenshots, console/network evidence, source locations, confidence, and explanations.
+4. In the run’s **Fixes** tab, review each actual diff, independent branch, and baseline/patch verification history.
+5. Click **Test this fixed version** on a verified patch. Open its **Overview** to compare new, recurring, and resolved findings. **Scan History** lists all runs with summary numbers; click a run to reopen its Overview, Findings, and Fixes.
+
+For a separate folder-import demonstration, use [Orbit Pass in demo-app](demo-app/README.md): a small campus-events website with deliberate defects and no dependencies. Select only `demo-app` in the folder picker.
+
+See [the presenter walkthrough](docs/LOCAL_DEMO.md). The app opens with a login / create-account page and an interactive product walkthrough. After signing in, it starts on **New Scan**. The only primary navigation entries are **New Scan** and **Scan History**.
+
+## Supported projects and limits
+
+- Small static HTML/CSS/JavaScript sites, including the bundled intentionally defective storefront.
+- Single-package React/Vite frontends with npm, `package-lock.json`, a `vite build` script accepting `--sourcemap`, and `dist/index.html` output (at most 50 direct dependencies / 500 locked packages).
+- A selected frontend directory inside a larger repository, if it is independently buildable.
+
+Next.js/SSR, backend-dependent applications, unresolved workspaces, private packages, authenticated flows, custom Docker startup, and arbitrary framework servers are outside this version. Preflight rejects recognizable unsupported stacks. Some backend dependencies cannot be inferred statically; a static preview reports failed API requests rather than emulating a server.
+
+Defaults: **5 pages, 3 generated patches, 2 attempts per patch**. Maximums: **10 pages, 5 patches, 3 attempts**, one active scan and a **10-minute** execution budget. Source snapshots are limited to **2,000 files / 50 MiB**; folder uploads additionally limit individual files to 5 MiB. Dependencies, Git metadata, generated output, common secret files, and symlinks are excluded. Import the intended frontend folder when a repository is too large. Original user files remain unchanged.
+
+## Execution and verification
+
+Target dependency installation, Vite builds, dependency auditing, and preview servers run inside trusted Docker adapters. Repository Dockerfiles are never started. Containers use a read-only root, a non-root user, CPU/memory/process/time limits, and loopback-only preview ports. npm lifecycle install scripts are disabled. Browsing uses local Playwright Chromium; static analysis runs on the sanitized source snapshot. Docker provides a practical execution boundary; use source you are authorized to test.
+
+Playwright checks exceptions, console errors, requests, links and assets; axe-core checks selected accessibility rules. ESLint adds JavaScript findings, source maps trace Vite errors to original files, and npm audit distinguishes unavailable results from clean results. Automatic fixes are deliberately narrow. Unsupported issues remain available for manual review.
+
+Each patch lives on a separate managed Git branch. Verification first reproduces the original failure against baseline source, then rebuilds and checks the patch. Results distinguish verified, failed, unavailable, and inconclusive outcomes. **Verified on a branch** differs from **absent in a later scan**. Regression compares matching project/scope/page budgets and never treats an unchecked page as resolved. Patches are independent, not cumulative; review intended behavior and combined changes before applying them.
+
+## Persistence and exports
+
+Accounts and revocable 12-hour sessions are stored in `backend/data/accounts.sqlite`; passwords are salted scrypt hashes and session tokens are kept in HttpOnly cookies (only token hashes are stored in SQLite). Existing local accounts are imported automatically. Scans, imports, findings, reports, screenshots and live events are private to the signed-in account. Older records without ownership remain on disk but are hidden; they are never assigned to a new account automatically. Use the toolbar **Log out** action to end your session.
+
+Scan records remain in the existing local JSON store. Local records, imports, screenshots, and event history live under `backend/data/`; managed source and patch branches live under `backend/workspace/`. Existing owned local records are reused. Unowned legacy scan records are preserved but hidden for privacy. Do not delete these directories if you want to retain history. JSON, HTML, PDF, and unified patch downloads are available in the browser. Reopening the app restores saved investigations and activity.
+
+## Optional integrations
+
+Copy `.env.example` to `.env` only for optional configuration, then restart. Gemini, Groq, and Ollama remain supported through the existing provider abstraction. AI assistance is opt-in per scan and explanations identify rules versus model output. The separate snippet tool needs a configured provider. Model names can be overridden for your available provider. Local sample scanning needs none of these services.
+
+GitHub connection and explicit draft PR creation are optional. Public source imports need no token. Scans never automatically publish a PR, mark it ready, or merge changes. The Vercel source-analysis deployment is documented in [DEPLOYMENT.md](DEPLOYMENT.md); the older GitHub Actions implementation remains available for reference.
+
+## Development checks
+
+```sh
+npm test                       # local contracts + cloud compatibility + backend/API + frontend tests
+npm run test:local:integration # Docker: sample, fixes, regressions, imports, cancellation, persistence
+npm run test:worker:vite       # Docker: Vite build, source maps, rebuilt fix verification
+npm run build                 # production frontend build
 ```
+
+Docker tests need a running engine and Chromium. `CAUSIX_NETWORK_TESTS=true npm run test:local:integration` also checks a live public GitHub import. The CLI `npm run scan` is optional; normal users perform scans in the browser.
+
+```text
+frontend/src/local/        Browser workspace and themes
+backend/src/local/         Same-origin API, readiness, imports and preflight
+backend/src/               Persistence, events, optional integrations, compatibility APIs
+agents/                    Reusable Explorer, Localizer, Patcher, Verifier, regression
+orchestration/             Canonical local LangGraph and retained legacy compatibility
+shared/                    Zod stage/request/event contracts
+infrastructure/docker/     Trusted static/Vite adapters and sandbox lifecycle
+tests/fixtures/           Small documented defective applications
+```
+
+See [implementation and validation status](docs/IMPLEMENTATION_STATUS.md), [architecture notes](docs/LOCAL_ARCHITECTURE.md) and [open-source dependencies](OPEN_SOURCE.md).
+
+## One-project Vercel deployment
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the Vercel Hobby configuration. The frontend and API deploy together. Hosted mode uses Turso/libSQL for persistent private accounts and history, and performs lightweight source analysis without executing uploaded code. Browser scans, Docker builds and runtime fix verification remain local.
+
+Use `npm run dev:hosted` to preview the hosted mode locally without Docker; it has its own development SQLite database. Use `npm run build:vercel` to build its UI.

@@ -6,3 +6,8 @@ frontend/.env
 backend/data/
 backend/workspace/
 frontend/dist/
+scan-output/
+.vercel/
+output/playwright/
+
+output/screenshots/

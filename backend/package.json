@@ -3,7 +3,9 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
@@ -15,7 +17,8 @@
     "test:patcher": "node scripts/test-patcher.js"
   },
   "dependencies": {
-    "@langchain/langgraph": "^0.2.74",
+    "@axe-core/playwright": "^4.14.1",
+    "@langchain/langgraph": "^1.7.5",
     "@octokit/rest": "^21.1.1",
     "cors": "^2.8.5",
     "diff": "^5.2.0",
@@ -28,7 +31,9 @@
     "playwright": "^1.50.0",
     "socket.io": "^4.8.1",
     "source-map": "^0.7.4",
-    "zod": "^3.23.8"
+    "zod": "^4.6.7"
   },
-  "devDependencies": { "socket.io-client": "^4.8.1" }
+  "devDependencies": {
+    "socket.io-client": "^4.8.1"
+  }
 }

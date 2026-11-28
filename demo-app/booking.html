@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>My booking · Orbit Pass</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="scripts/booking.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header wrap">
+      <a class="brand" href="index.html"
+        ><span class="brand-icon" aria-hidden="true">◉</span> orbit<span
+          >pass</span
+        ></a
+      >
+      <nav aria-label="Main navigation">
+        <a href="index.html">Home</a><a href="events.html">Explore events</a
+        ><a href="booking.html" aria-current="page">My booking</a>
+      </nav>
+      <span class="demo-pill">CAMPUS DEMO</span>
+    </header>
+    <main class="wrap page-main">
+      <div class="page-heading">
+        <p class="eyebrow">SAVE A LITTLE SPACE FOR A GOOD TIME</p>
+        <h1>You're on <em>the list.</em></h1>
+        <p>Review your evening before you make it a plan.</p>
+      </div>
+      <div class="booking-layout">
+        <section class="booking-card">
+          <div class="booking-event">
+            <img
+              src="assets/midnight-sessions.svg"
+              width="140"
+              height="140"
+              alt="Midnight Sessions concert poster"
+            />
+            <div>
+              <p class="eyebrow">12 DEC · CAMPUS AMPHITHEATRE</p>
+              <h2>Midnight Sessions</h2>
+              <p>Doors at 6:30 PM. Good vibes from the start.</p>
+            </div>
+          </div>
+          <div class="booking-divider"></div>
+          <h3>Have a campus code?</h3>
+          <p class="quiet">Try ORBIT10 for a little student perk.</p>
+          <div class="coupon-row">
+            <!-- Intentional demo defect: placeholder text is not an accessible label. --><input
+              id="campus-code"
+              type="text"
+              placeholder="Campus code"
+            /><button class="button secondary" type="button" id="apply-code">
+              Apply code
+            </button>
+          </div>
+          <p id="coupon-feedback" class="quiet" role="status">
+            Codes are for demonstration only.
+          </p>
+        </section>
+        <aside class="summary-card">
+          <p class="eyebrow">YOUR EVENING, AT A GLANCE</p>
+          <h2>Booking summary</h2>
+          <div class="summary-line">
+            <span>Experience</span><strong>Midnight Sessions</strong>
+          </div>
+          <div class="summary-line">
+            <span>Selected tickets</span><strong>0</strong>
+          </div>
+          <div class="booking-divider"></div>
+          <div class="summary-total">
+            <span>Total</span><strong id="booking-total">Loading…</strong>
+          </div>
+          <p id="booking-status" class="summary-status" role="status">
+            Loading your booking summary…
+          </p>
+          <a class="button primary" href="events.html"
+            >Keep exploring <span aria-hidden="true">↗</span></a
+          >
+          <p class="fine-print">
+            No payments. No accounts. Just a campus demo.
+          </p>
+        </aside>
+      </div>
+    </main>
+    <footer class="wrap site-footer">
+      <a class="brand" href="index.html">orbit<span>pass</span></a>
+      <p>A small project with a few things to investigate.</p>
+      <a href="events.html">Explore events</a>
+    </footer>
+  </body>
+</html>

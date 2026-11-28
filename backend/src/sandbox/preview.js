@@ -68,7 +68,10 @@ function startStatic(dir) {
     res.writeHead(404, { "content-type": api ? "application/json" : "text/plain" });
     res.end(api ? JSON.stringify({ error: "API not available in the static preview" }) : "Not found");
   });
-  return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve({ url: `http://127.0.0.1:${server.address().port}`, mode: "static", stop: () => new Promise((r) => server.close(() => r())) })));
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => resolve({ url: `http://127.0.0.1:${server.address().port}`, mode: "static", stop: () => new Promise((r) => server.close(() => r())) }));
+  });
 }
 
 async function waitFor(url, ms) {

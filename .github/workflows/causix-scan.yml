@@ -1,0 +1,56 @@
+name: Causix scan
+run-name: "Causix | ${{ inputs.repository }} | ${{ inputs.request_id }}"
+on:
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: "Public owner/repo, or sample for the bundled test application"
+        required: true
+        default: sample
+      adapter:
+        type: choice
+        options: [static, vite]
+        default: static
+      directory:
+        description: "Optional project subdirectory"
+        default: ""
+      max_pages:
+        description: "Page budget (1–10)"
+        default: "5"
+      request_id:
+        description: "Dashboard correlation ID"
+        default: manual
+permissions:
+  contents: read
+concurrency:
+  group: causix-scans
+  cancel-in-progress: false
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --omit=dev
+      - run: npx playwright install --with-deps chromium
+      - name: Explore, localize, patch and verify
+        run: npm run scan
+        env:
+          SCAN_REPOSITORY: "${{ inputs.repository }}"
+          SCAN_ADAPTER: "${{ inputs.adapter }}"
+          SCAN_DIRECTORY: "${{ inputs.directory }}"
+          SCAN_MAX_PAGES: "${{ inputs.max_pages }}"
+      - name: Preserve scan report, including scan failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: causix-report-${{ github.run_id }}
+          path: scan-output/report.json
+          retention-days: 14
+          if-no-files-found: warn

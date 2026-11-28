@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="560" viewBox="0 0 560 560">
+  <defs><radialGradient id="bg"><stop stop-color="#4b3e86"/><stop offset="1" stop-color="#19182b"/></radialGradient><linearGradient id="orb" x2="1" y2="1"><stop stop-color="#c8b4ff"/><stop offset="1" stop-color="#665696"/></linearGradient></defs>
+  <path fill="url(#bg)" d="M0 0h560v560H0z"/>
+  <g fill="none" stroke="#bba3ff" stroke-opacity=".32"><ellipse cx="280" cy="285" rx="220" ry="92" transform="rotate(-35 280 285)"/><ellipse cx="280" cy="285" rx="220" ry="92" transform="rotate(35 280 285)"/><circle cx="280" cy="285" r="170" stroke-dasharray="3 9"/></g>
+  <circle cx="280" cy="285" r="94" fill="url(#orb)"/>
+  <path d="M227 285h106m-89-26 72 52m-72 0 72-52" stroke="#231f3c" stroke-width="9" stroke-linecap="round"/>
+  <g fill="#d9f99d"><circle cx="127" cy="180" r="7"/><path d="m439 363 3 9 9 3-9 3-3 9-3-9-9-3 9-3Z"/></g>
+  <g fill="#f2efff" font-family="Arial,sans-serif"><text x="38" y="55" font-size="13" letter-spacing="4">ORBIT PASS PRESENTS</text><text x="38" y="475" font-size="42" font-weight="700">MIDNIGHT</text><text x="38" y="520" font-size="42" font-weight="700">SESSIONS.</text><text x="440" y="510" font-size="12" transform="rotate(-90 440 510)" letter-spacing="2">LIVE ON CAMPUS · 12 DEC</text></g>
+</svg>

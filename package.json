@@ -1,15 +1,46 @@
 {
   "name": "causix-ai",
   "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "version": "1.0.0",
   "description": "Causix AI: a multi-agent platform that finds, locates, fixes and verifies web bugs",
-  "workspaces": ["shared", "backend"],
+  "workspaces": [
+    "shared",
+    "backend"
+  ],
   "scripts": {
+    "dev": "node cloud/dev.mjs",
+    "test:cloud": "node --test cloud/test/*.test.js",
+    "test:worker": "node worker/test-scan.mjs",
+    "test:worker:vite": "node worker/test-vite.mjs",
+    "scan": "node worker/scan.mjs",
     "backend": "npm run start -w backend",
     "backend:dev": "npm run dev -w backend",
     "frontend": "npm run dev --prefix frontend",
-    "setup": "npm install && npm install --prefix frontend && npx playwright install chromium",
-    "test": "npm test -w backend && npm test --prefix frontend",
-    "build": "npm run build --prefix frontend"
+    "setup": "node scripts/setup.mjs",
+    "test": "npm run test:local && npm run test:hosted && npm run test:cloud && npm test -w backend && npm test --prefix frontend",
+    "build": "npm run build --prefix frontend",
+    "test:local": "node --test tests/local/*.test.js",
+    "test:local:integration": "node tests/local/integration.mjs",
+    "dev:hosted": "CAUSIX_MODE=hosted node cloud/dev.mjs",
+    "build:vercel": "VITE_CAUSIX_HOSTED=1 npm run build",
+    "test:hosted": "node --test tests/hosted/*.test.js"
+  },
+  "dependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@langchain/langgraph": "^1.7.5",
+    "@libsql/client": "^0.15.15",
+    "busboy": "^1.6.0",
+    "diff": "^5.2.0",
+    "eslint": "^9.20.0",
+    "fflate": "^0.8.3",
+    "globals": "^15.14.0",
+    "parse5": "^7.3.0",
+    "playwright": "^1.50.0",
+    "source-map": "^0.7.4",
+    "zod": "^4.6.7"
   }
 }

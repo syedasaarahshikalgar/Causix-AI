@@ -6,11 +6,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 20 }
+        with: { node-version: 22 }
       - run: npm ci
+      - run: npm ci --prefix frontend
       - run: npx playwright install --with-deps chromium
       - name: Backend tests (pipeline + API)
         run: npm test
-        env: { VERIFY_MODE: static, LLM_PROVIDERS: mock, ALLOW_LOCAL_REPOS: "true", RATE_LIMIT_RPM: "6000" }
+        env:
+          {
+            VERIFY_MODE: static,
+            LLM_PROVIDERS: mock,
+            ALLOW_LOCAL_REPOS: "true",
+            RATE_LIMIT_RPM: "6000",
+          }
       - name: Frontend build
-        run: npm ci --prefix frontend && npm run build --prefix frontend
+        run: npm run build
+      - name: Local worker sample smoke test
+        run: npm run test:worker
+      - name: Local workspace integration
+        run: npm run test:local:integration
+      - name: Vite build and verification smoke test
+        run: npm run test:worker:vite

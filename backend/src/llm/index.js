@@ -1,11 +1,13 @@
 // The ONE place LLM providers are touched. Swapping provider = change LLM_PROVIDERS in .env.
 // Tries each configured provider in order and falls through on errors or rate limits; "mock" is the last resort.
 import { config } from "../config.js";
+import { execution } from "../lib/execution.js";
 
 export const NO_PROVIDER = "No LLM provider is configured. Add GEMINI_API_KEY or GROQ_API_KEY to backend/.env (or run Ollama) to enable AI features.";
 
 async function post(url, body, headers = {}) {
-  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(60000) });
+  const signal = execution.getStore()?.signal;
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body), signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(60000)]) : AbortSignal.timeout(60000) });
   if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 200)}`);
   return res.json();
 }
@@ -51,6 +53,7 @@ export async function generate(request) {
       const text = await p.run(request);
       if (text) return text;
     } catch (err) {
+      execution.getStore()?.signal?.throwIfAborted();
       console.warn(`[llm] ${name} failed, trying the next provider: ${err.message.split("\n")[0]}`);
     }
   }

@@ -3,8 +3,24 @@ import { z } from "zod";
 
 export const MAX_RETRIES = 3; // hard ceiling for the Patcher <-> Verifier loop
 export const SEVERITIES = ["critical", "high", "medium", "low"];
-export const BUG_TYPES = ["console-error", "uncaught-exception", "broken-link", "failed-request", "broken-image", "accessibility", "static-eslint", "static-audit"];
-export const BUG_STATUSES = ["open", "localized", "patch-drafted", "verified", "failed", "ignored"];
+export const BUG_TYPES = [
+  "console-error",
+  "uncaught-exception",
+  "broken-link",
+  "failed-request",
+  "broken-image",
+  "accessibility",
+  "static-eslint",
+  "static-audit",
+];
+export const BUG_STATUSES = [
+  "open",
+  "localized",
+  "patch-drafted",
+  "verified",
+  "failed",
+  "ignored",
+];
 
 export function normalizeGithubRepoUrl(value) {
   let s = String(value ?? "").trim();
@@ -30,7 +46,13 @@ export function normalizeGithubRepoUrl(value) {
 export const LocationSchema = z.object({
   file: z.string(),
   line: z.number().int().nullable().optional(),
-  method: z.enum(["sourcemap", "stack-trace", "text-search", "route-convention", "static-analysis"]),
+  method: z.enum([
+    "sourcemap",
+    "stack-trace",
+    "text-search",
+    "route-convention",
+    "static-analysis",
+  ]),
   confidence: z.enum(["high", "medium", "low"]),
 });
 
@@ -82,4 +104,69 @@ export const ScanRequestSchema = z.object({
   maxPages: z.number().int().min(1).max(200).default(25),
   autoPr: z.boolean().default(false),
   trigger: z.string().max(80).default("manual"),
+});
+
+export const LocalScanRequestSchema = z.object({
+  projectId: z.string().min(1),
+  liveUrl: z.string().url().optional().or(z.literal("")),
+  scope: z.enum(["full", "single", "prefix"]).default("full"),
+  pathPrefix: z
+    .string()
+    .max(300)
+    .regex(/^\/(?!\/)[^\s]*$/, "Use a local path such as /products.")
+    .default("/"),
+  maxPages: z.number().int().min(1).max(10).default(5),
+  maxPatches: z.number().int().min(0).max(5).default(3),
+  maxAttempts: z.number().int().min(1).max(3).default(2),
+  allowAi: z.boolean().default(false),
+});
+export const ProjectPreflightRequestSchema = z.object({
+  projectId: z.string().min(1).optional(),
+  source: z
+    .object({
+      kind: z.enum(["sample", "github"]),
+      repoUrl: z.string().max(500).optional(),
+    })
+    .optional(),
+  directory: z.string().max(300).optional(),
+});
+export const AgentEventSchema = z.object({
+  scanId: z.string(),
+  agent: z.string(),
+  message: z.string(),
+  level: z.enum(["info", "ok", "error"]),
+  time: z.string(),
+  sequence: z.number().int().nonnegative().optional(),
+});
+export const AgentTaskSchema = z.object({
+  scanId: z.string(),
+  agent: z.string(),
+  status: z.string(),
+  detail: z.string(),
+});
+export const ScanRunSchema = z
+  .object({
+    id: z.string(),
+    status: z.enum([
+      "queued",
+      "running",
+      "completed",
+      "failed",
+      "cancelled",
+      "interrupted",
+    ]),
+    startedAt: z.string(),
+  })
+  .passthrough();
+export const VerificationResultSchema = VerdictSchema.extend({
+  outcome: z
+    .enum(["verified", "failed", "unavailable", "inconclusive"])
+    .optional(),
+  baselineReproduced: z.boolean().optional(),
+});
+export const RegressionResultSchema = z.object({
+  previousScanId: z.string(),
+  new: z.array(z.object({ id: z.string() }).passthrough()),
+  resolved: z.array(z.object({ id: z.string() }).passthrough()),
+  recurring: z.array(z.object({ id: z.string() }).passthrough()),
 });
