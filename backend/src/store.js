@@ -114,29 +114,33 @@ const privateCollections = new Set(["projects", "scans", "bugs", "patches"]);
 // pipeline queries all use the same ownership rule. Unowned legacy data stays
 // on disk but is never silently assigned to the next person who logs in.
 function scopedStore(base) {
-  const visible = async (name, doc, owner) => {
-    if (!doc || !owner || !privateCollections.has(name)) return Boolean(doc);
+  const visible = async (name, doc, owner, { includeDeleted = false } = {}) => {
+    if (!doc) return false;
+    if (name === "scans" && doc.deletedAt && !includeDeleted) return false;
+    const parent = (name === "bugs" || name === "patches") && doc.scanId ? await base.get("scans", doc.scanId) : null;
+    if (parent?.deletedAt && !includeDeleted) return false;
+    if (!owner || !privateCollections.has(name)) return true;
     if (doc.ownerId) return doc.ownerId === owner;
     if ((name === "bugs" || name === "patches") && doc.scanId)
-      return (await base.get("scans", doc.scanId))?.ownerId === owner;
+      return parent?.ownerId === owner;
     return false;
   };
   return {
-    async get(name, id) {
+    async get(name, id, options) {
       const doc = await base.get(name, id);
-      return (await visible(name, doc, currentOwner())) ? doc : null;
+      return (await visible(name, doc, currentOwner(), options)) ? doc : null;
     },
-    async find(name, filter = {}) {
+    async find(name, filter = {}, options) {
       const docs = await base.find(name, filter), owner = currentOwner();
-      const allowed = await Promise.all(docs.map((doc) => visible(name, doc, owner)));
+      const allowed = await Promise.all(docs.map((doc) => visible(name, doc, owner, options)));
       return docs.filter((_, index) => allowed[index]);
     },
     async insert(name, doc) {
       const owner = currentOwner();
       return base.insert(name, owner && privateCollections.has(name) ? { ...doc, ownerId: owner } : doc);
     },
-    async update(name, id, patch) {
-      if (!(await this.get(name, id))) return null;
+    async update(name, id, patch, options) {
+      if (!(await this.get(name, id, options))) return null;
       const { ownerId: _ignored, ...fields } = patch;
       return base.update(name, id, fields);
     },

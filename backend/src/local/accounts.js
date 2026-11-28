@@ -161,6 +161,9 @@ export class AccountDatabase {
         .prepare("DELETE FROM sessions WHERE token_hash = ?")
         .run(hashToken(token));
   }
+  revokeAllSessions() {
+    this.db.prepare("DELETE FROM sessions").run();
+  }
   close() {
     if (this.closed) return;
     this.closed = true;
@@ -176,9 +179,10 @@ function cookieToken(req) {
     ?.slice(COOKIE.length + 1);
 }
 
-export function createAccountAuth({ file, legacyUsers = [] }) {
+export function createAccountAuth({ file, legacyUsers = [], resetSessions = false }) {
   const accounts = new AccountDatabase(file);
   accounts.importLegacy(legacyUsers);
+  if (resetSessions) accounts.revokeAllSessions();
   const router = express.Router(),
     attempts = new Map();
   const wrap = (handler) => (req, res, next) =>

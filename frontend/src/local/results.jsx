@@ -2,6 +2,15 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import {
   Braces,
+  BrainCircuit,
+  Pause,
+  Trash2,
+  RotateCcw,
+  ArrowUpRight,
+  Copy,
+  Globe2,
+  Image as ImageIcon,
+  ScanLine,
   Bug,
   Check,
   ChevronRight,
@@ -35,6 +44,7 @@ import {
 } from "./components";
 import { exportBugPdf } from "../lib/pdf";
 import { exportScanPdf } from "./reports";
+import { findingGuidance } from "./finding-guidance.mjs";
 
 export function Findings({ data, notify }) {
   const [search, setSearch] = useState(""),
@@ -44,7 +54,8 @@ export function Findings({ data, notify }) {
     [status, setStatus] = useState("all"),
     [page, setPage] = useState("all"),
     [detail, setDetail] = useState(null),
-    [working, setWorking] = useState(false);
+    [working, setWorking] = useState(false),
+    [animationsPaused, setAnimationsPaused] = useState(false);
   useEffect(() => setDetail(null), [data.selectedId]);
   const bugs = data.bugs.filter(
     (b) =>
@@ -58,6 +69,7 @@ export function Findings({ data, notify }) {
         .includes(search.toLowerCase()),
   );
   const patch = detail && data.patches.find((p) => p.bugId === detail.id);
+  const guidance = detail && findingGuidance(detail, patch);
   const json = async () => {
     try {
       const report = await api(`/scans/${data.selectedId}/report`);
@@ -183,7 +195,7 @@ export function Findings({ data, notify }) {
                 <Bug size={18} />
               </span>
               <div>
-                <span className="finding-key">{bug.key}</span>
+                <span className="finding-key">{bug.key}{bug.explanationMethod === "llm" && <span className="finding-ai-marker"><Sparkles size={10} />AI enhanced</span>}</span>
                 <strong>{bug.title}</strong>
                 <small>
                   <FileCode2 size={12} />
@@ -249,62 +261,73 @@ export function Findings({ data, notify }) {
       {detail && (
         <Modal
           wide
-          title={detail.key}
-          subtitle={detail.title}
+          className={`finding-modal finding-severity-${detail.severity}`}
+          title={detail.title}
+          eyebrow={<span className="finding-kicker"><span className="finding-kicker-mark"><Fingerprint size={18} /></span> EVIDENCE DOSSIER <span className="finding-kicker-divider" /><code>{detail.key}</code></span>}
           onClose={() => setDetail(null)}
         >
-          <div className="detail-badges">
-            <Badge
-              tone={
-                ["critical", "high"].includes(detail.severity) ? "red" : "amber"
-              }
-            >
-              {detail.severity}
-            </Badge>
-            <Badge>{detail.type}</Badge>
-            <Badge>{detail.source}</Badge>
+          <div className="finding-status-row">
+            <div className="detail-badges">
+              <Badge tone={["critical", "high"].includes(detail.severity) ? "red" : detail.severity === "medium" ? "amber" : "neutral"}><span className="finding-severity-dot" />{detail.severity}</Badge>
+              <span className="finding-category">{detail.type.replaceAll("-", " ")}</span>
+              <span className="finding-origin"><span />{detail.source === "runtime" ? "Browser detected" : "Source detected"}</span>
+              {detail.explanationMethod === "llm" && <span className="finding-ai-marker"><BrainCircuit size={12} />AI enhanced</span>}
+            </div>
             <Status value={detail.status} />
           </div>
-          <section className="detail-section">
-            <span className="eyebrow">WHAT HAPPENED</span>
-            <p>{detail.description}</p>
-          </section>
-          {detail.location && (
-            <div className="source-location">
-              <Fingerprint size={20} />
-              <div>
-                <strong>
-                  {detail.location.file}
-                  {detail.location.line ? `:${detail.location.line}` : ""}
-                </strong>
-                <small>
-                  {detail.location.method} · {detail.location.confidence}{" "}
-                  confidence
-                </small>
-              </div>
+          <div className="finding-dossier-grid">
+            <div className="finding-narrative">
+              <section className="finding-observation">
+                <div className="finding-section-heading"><span className="finding-step-number">01</span><h3>What happened</h3><ScanLine size={16} /></div>
+                <p>{detail.description}</p>
+              </section>
+              {(detail.rootCause || detail.description) && <section className={`finding-analysis ${detail.explanationMethod === "llm" ? "finding-analysis-ai" : ""} ${animationsPaused ? "intelligence-motion-paused" : ""}`}>
+                {detail.explanationMethod === "llm" && <div className="intelligence-topline"><span><Sparkles size={12} />CAUSIX INTELLIGENCE</span><span><Check size={11} />Analysis complete</span></div>}
+                <div className="finding-analysis-heading">
+                  <span className={detail.explanationMethod === "llm" ? "intelligence-core" : "finding-analysis-symbol"} aria-hidden="true">{detail.explanationMethod === "llm" ? <><span className="intelligence-ring intelligence-ring-outer" /><span className="intelligence-ring intelligence-ring-inner" /><span className="intelligence-node intelligence-node-a" /><span className="intelligence-node intelligence-node-b" /><span className="intelligence-node intelligence-node-c" /><BrainCircuit size={30} strokeWidth={1.3} /></> : <Braces size={21} />}</span>
+                  <div><span className="eyebrow">{detail.explanationMethod === "llm" ? "THE SIGNAL, INTERPRETED" : "CONNECTING THE EVIDENCE"}</span><h3>{detail.explanationMethod === "llm" ? "AI diagnosis" : "Likely cause"}</h3></div>
+                  <Badge tone="violet">{detail.explanationMethod === "llm" ? "AI GENERATED" : "RULE BASED"}</Badge>
+                </div>
+                {detail.explanationMethod === "llm" && <p className="intelligence-intro">An AI-generated explanation of this finding and its source context.</p>}
+                <div className="intelligence-answer-block"><h4><span>01</span>What is the issue?</h4><p className="intelligence-answer">{detail.rootCause || detail.description}</p></div>
+                <div className="intelligence-fix-block"><div className="intelligence-fix-heading"><h4><Braces size={14} />How to fix it</h4><span>{guidance.label}</span></div><p>{guidance.text}</p>{patch && <span className="intelligence-fix-available"><GitBranch size={12} />{patch.status === "verified" ? "A verified patch is available below" : "A proposed diff is available for review"}</span>}</div>
+                {detail.explanationMethod === "llm" && <div className="intelligence-evidence-path" aria-label="AI analysis inputs and output">
+                  <div><ScanLine size={14} /><span><small>INPUT</small>Observed finding</span></div><ChevronRight size={13} aria-hidden="true" />
+                  <div><FileCode2 size={14} /><span><small>CONTEXT</small>{detail.location ? "Source context" : "Finding details"}</span></div><ChevronRight size={13} aria-hidden="true" />
+                  <div><Sparkles size={14} /><span><small>OUTPUT</small>AI explanation</span></div>
+                </div>}
+                <div className="finding-analysis-foot"><span className="finding-analysis-line" /><span>{detail.explanationMethod === "llm" ? `${detail.aiModel || detail.aiProvider || "AI-assisted analysis"} · Review alongside captured evidence` : "Derived from the observed finding and source location"}</span>{detail.explanationMethod === "llm" && <button className="intelligence-motion-toggle" type="button" aria-label={animationsPaused ? "Resume AI illustration" : "Pause AI illustration"} title={animationsPaused ? "Resume animation" : "Pause animation"} aria-pressed={animationsPaused} onClick={() => setAnimationsPaused(!animationsPaused)}>{animationsPaused ? <Play size={12} /> : <Pause size={12} />}</button>}</div>
+              </section>}
             </div>
-          )}
-          {detail.rootCause && (
-            <section className="detail-section">
-              <span className="eyebrow">
-                LIKELY CAUSE ·{" "}
-                {detail.explanationMethod === "llm"
-                  ? "AI ASSISTED"
-                  : "RULE BASED"}
-              </span>
-              <p>{detail.rootCause}</p>
-            </section>
-          )}
-          {detail.screenshot && (
-            <section className="detail-section">
-              <span className="eyebrow">CAPTURED EVIDENCE</span>
-              <img
-                className="evidence-image"
-                src={detail.screenshot}
-                alt={`Page at the time ${detail.key} was detected`}
-              />
-            </section>
-          )}
+            <aside className="finding-context" aria-label="Finding context">
+              <section className="finding-source-card">
+                <div className="finding-context-heading"><FileCode2 size={15} /><h3>Source fingerprint</h3>{detail.location && <button className="icon-button" aria-label="Copy source location" title="Copy source location" onClick={async () => {
+                  try { await navigator.clipboard.writeText(`${detail.location.file}${detail.location.line ? `:${detail.location.line}` : ""}`); notify("Source location copied."); }
+                  catch { notify("Could not copy the source location.", true); }
+                }}><Copy size={14} /></button>}</div>
+                {detail.location ? <>
+                  <code className="finding-source-path">{detail.location.file}</code>
+                  <div className="finding-source-line"><span>Source line</span><strong>{detail.location.line ? `L${detail.location.line}` : "Not available"}</strong></div>
+                  <div className={`finding-confidence confidence-${detail.location.confidence}`}><span className="finding-confidence-bars" aria-hidden="true">{["low", "medium", "high"].map((level, index) => <i key={level} className={index <= ["low", "medium", "high"].indexOf(detail.location.confidence) ? "confidence-lit" : ""} />)}</span><span>{detail.location.confidence} confidence</span></div>
+                  <span className="finding-localization-method">{detail.location.method.replaceAll("-", " ")}</span>
+                </> : <p className="finding-context-empty">A reliable source location could not be established.</p>}
+                <div className="finding-page-location"><Globe2 size={14} /><span>{detail.page || "Project source"}</span></div>
+              </section>
+              <section className={`finding-verdict ${patch?.status === "verified" ? "finding-verdict-verified" : ""}`}>
+                <span className="finding-verdict-symbol">{patch?.status === "verified" ? <ShieldCheck size={19} /> : patch ? <GitBranch size={19} /> : <Search size={19} />}</span>
+                <div><h3>{patch?.status === "verified" ? "Fix verified on a branch" : patch ? "A suggestion is ready" : "Ready for investigation"}</h3><p>{patch?.status === "verified" ? "The baseline failure was reproduced and the patched version passed its targeted check." : patch ? "A proposed change is available. Review its diff and verification evidence before applying." : "Follow the source location and evidence to decide the next step."}</p></div>
+              </section>
+            </aside>
+          </div>
+          <section className="finding-capture">
+            <div className="finding-section-heading"><span className="finding-step-number">02</span><h3>Captured evidence</h3><span className="finding-section-note">{detail.screenshot ? "A moment from the investigation" : "Evidence availability"}</span></div>
+            {detail.screenshot ? <figure className="finding-browser-frame">
+              <figcaption><span className="finding-browser-dots" aria-hidden="true"><i /><i /><i /></span><span className="finding-browser-address"><Globe2 size={12} />{detail.page || "Captured page"}</span><a href={detail.screenshot} target="_blank" rel="noreferrer" aria-label="Open full-size evidence screenshot" title="Open full-size screenshot"><ArrowUpRight size={17} /></a></figcaption>
+              <a className="finding-screenshot-link" href={detail.screenshot} target="_blank" rel="noreferrer" aria-label="View captured page screenshot"><img className="evidence-image" src={detail.screenshot} alt={`Page at the time ${detail.key} was detected`} /></a>
+              <div className="finding-capture-caption"><span><ImageIcon size={13} />Captured at detection</span><span>{date(detail.detectedAt)}</span></div>
+            </figure> : <div className="finding-capture-empty"><ImageIcon size={23} /><div><strong>{detail.source === "static" ? "This finding comes from source analysis" : "No screenshot was captured"}</strong><p>{detail.source === "static" ? "Use the file location and analysis above to review the evidence. Source checks do not produce browser screenshots." : "The available technical evidence is included below. Screenshot capture may not have completed."}</p></div></div>}
+          </section>
+          <div className="finding-technical-evidence">
           {detail.domSnapshot && (
             <details className="evidence-details">
               <summary>DOM snapshot</summary>
@@ -329,6 +352,8 @@ export function Findings({ data, notify }) {
               <pre>{JSON.stringify(detail.networkLogs, null, 2)}</pre>
             </details>
           )}
+          </div>
+          <footer className="finding-footer">
           <div className="detail-actions">
             {patch ? (
               <button
@@ -339,13 +364,13 @@ export function Findings({ data, notify }) {
                 }}
               >
                 <Braces size={17} />
-                Inspect patch
+                Review proposed fix <ArrowUpRight size={15} />
               </button>
             ) : (
               <button
                 className="button button-primary"
                 disabled={
-                  !data.scan?.local ||
+                  (!data.scan?.local && !(data.scan?.hosted && data.scan?.request?.allowAi && data.runtime?.ai?.configured && (detail.aiAttempts?.length || 0) < (data.scan?.request?.maxAttempts || 2))) ||
                   Boolean(data.active) ||
                   !detail.location ||
                   detail.location.confidence === "low" ||
@@ -354,12 +379,11 @@ export function Findings({ data, notify }) {
                 onClick={async () => {
                   setWorking(true);
                   try {
-                    await post(`/bugs/${detail.id}/fix`);
+                    const result = await post(`/bugs/${detail.id}/fix`, data.scan?.hosted ? { scanId: data.scan.id, allowAi: true } : {});
                     setDetail(null);
-                    data.go("/monitor");
-                    notify(
-                      "The Patcher and Verifier are investigating this finding.",
-                    );
+                    await data.refresh();
+                    data.go(data.scan?.hosted && result.patch ? "/fixes" : "/monitor");
+                    notify(result.message || "The Patcher and Verifier are investigating this finding.");
                   } catch (err) {
                     notify(err.message, true);
                   } finally {
@@ -372,7 +396,7 @@ export function Findings({ data, notify }) {
                 ) : (
                   <Braces size={16} />
                 )}
-                Try supported fix
+                {data.scan?.hosted ? "Ask AI for a fix" : "Try supported fix"}
               </button>
             )}
             <button
@@ -405,11 +429,8 @@ export function Findings({ data, notify }) {
               JSON
             </button>
           </div>
-          <p className="fine-print">
-            A verified fix exists on a separate managed branch. It does not
-            change your original source. Findings without a supported patch
-            remain available for manual review.
-          </p>
+          <p className="finding-footer-note"><ShieldCheck size={13} />{patch?.status === "verified" ? "Verified on an isolated branch. Your original source is unchanged." : "Your original source is unchanged. Review every suggestion before applying."}</p>
+          </footer>
         </Modal>
       )}
     </>
@@ -580,6 +601,15 @@ export function Fixes({ data, notify }) {
                 </div>
               </div>
               <div className="patch-actions">
+                {data.scan?.hosted && <button className="button button-secondary" disabled={busy || !data.scan.request.allowAi || !data.runtime?.ai?.configured || (current.aiAttempts?.length || 0) >= (data.scan.request.maxAttempts || 2)} onClick={async () => {
+                  setBusy(true);
+                  try {
+                    const result = await post(`/bugs/${current.bugId}/fix`, { scanId: data.scan.id, allowAi: true });
+                    await data.refresh();
+                    notify(result.message);
+                  } catch (err) { notify(err.message, true); }
+                  finally { setBusy(false); }
+                }}>{busy ? <LoaderCircle size={16} className="spin" /> : <Sparkles size={16} />}Retry suggestion with AI</button>}
                 <button
                   className="button button-primary"
                   disabled={
@@ -695,94 +725,70 @@ export function Fixes({ data, notify }) {
   );
 }
 
-export function ScanHistory({ data }) {
-  return (
-    <>
-      <PageHeading
-        eyebrow="YOUR SAVED RUNS"
-        title="Scan History"
-        action={
-          <button
-            className="button button-primary"
-            onClick={() => data.go("/new")}
-          >
-            <Plus size={17} />
-            New Scan
-          </button>
-        }
-      >
-        Choose a run to see its overview, findings, and fixes.
-      </PageHeading>
-      <section className="panel history-panel">
-        <div className="history-head">
-          <span>PROJECT / RUN</span>
-          <span>STARTED</span>
-          <span>RESULTS</span>
-          <span>STATUS</span>
-          <span />
-        </div>
-        {data.scans.map((scan) => (
-          <button
-            key={scan.id}
-            className="history-row history-run"
-            aria-label={`Open scan ${scan.number}: ${projectName(scan)}`}
-            onClick={() => data.go("/history", scan.id)}
-          >
-            <span className="history-project">
-              <span className="project-symbol">
-                <GitFork size={20} />
-              </span>
-              <span>
-                <strong>{projectName(scan)}</strong>
-                <small>
-                  Run #{scan.number} ·{" "}
-                  {scan.trigger === "fixed-version"
-                    ? "Fixed version"
-                    : scan.hosted ? "Source analysis" : scan.local
-                      ? "Original snapshot"
-                      : "Legacy scan"}
-                </small>
-              </span>
-            </span>
-            <span className="metadata history-date">
-              {date(scan.startedAt)}
-            </span>
-            <span className="history-count">
-              <strong>{scan.counts?.total ?? "—"}</strong> findings
-              <small>{scan.counts?.verified ?? 0} verified fixes</small>
-              <small>
-                {scan.counts?.bySeverity?.critical ?? 0} critical ·{" "}
-                {scan.counts?.bySeverity?.high ?? 0} high
-              </small>
-            </span>
-            <Status value={scan.status} />
-            <ChevronRight className="history-open" size={18} />
-          </button>
-        ))}
-        {!data.scans.length && (
-          <Empty
-            icon={History}
-            title="Your scans will appear here"
-            action={
-              <button
-                className="button button-primary"
-                onClick={() => data.go("/new")}
-              >
-                Start your first scan
-              </button>
-            }
-          >
-            Each run saves its findings, fixes, and activity so you can revisit
-            it here.
-          </Empty>
-        )}
-        <div className="table-footer">
-          <span>{data.scans.length} saved scans</span>
-          <span>{data.runtime?.mode === "hosted" ? "Private account storage" : "Stored on your machine"}</span>
-        </div>
-      </section>
-    </>
-  );
+export function ScanHistory({ data, notify }) {
+  const [showDeleted, setShowDeleted] = useState(false), [removed, setRemoved] = useState([]);
+  const [confirmRun, setConfirmRun] = useState(null), [working, setWorking] = useState(null);
+  const [historyError, setHistoryError] = useState(""), [loadingRemoved, setLoadingRemoved] = useState(false);
+  useEffect(() => {
+    if (!showDeleted) return;
+    const controller = new AbortController();
+    setLoadingRemoved(true); setHistoryError("");
+    api("/scans?deleted=true", { signal: controller.signal }).then(setRemoved)
+      .catch(err => { if (!controller.signal.aborted) setHistoryError(err.message); })
+      .finally(() => { if (!controller.signal.aborted) setLoadingRemoved(false); });
+    return () => controller.abort();
+  }, [showDeleted]);
+  const removeRun = async () => {
+    if (!confirmRun || working) return;
+    setWorking(confirmRun.id); setHistoryError("");
+    try {
+      await api(`/scans/${confirmRun.id}`, { method: "DELETE" });
+      setConfirmRun(null);
+      await data.refresh();
+      notify("Run moved to Recently deleted. You can restore it there.");
+    } catch (err) { setHistoryError(err.message); notify(err.message, true); }
+    finally { setWorking(null); }
+  };
+  const restoreRun = async scan => {
+    if (working) return;
+    setWorking(scan.id); setHistoryError("");
+    try {
+      await post(`/scans/${scan.id}/restore`);
+      setRemoved(list => list.filter(item => item.id !== scan.id));
+      await data.refresh();
+      notify("Run restored to your history.");
+    } catch (err) { setHistoryError(err.message); notify(err.message, true); }
+    finally { setWorking(null); }
+  };
+  const runs = showDeleted ? removed : data.scans;
+  return <>
+    <PageHeading eyebrow="YOUR SAVED RUNS" title={showDeleted ? "Recently deleted" : "Scan History"} action={<div className="action-group">
+      <button className="button button-secondary" onClick={() => { setHistoryError(""); setShowDeleted(!showDeleted); }}><History size={16} />{showDeleted ? "Back to history" : "Recently deleted"}</button>
+      <button className="button button-primary" onClick={() => data.go("/new")}><Plus size={17} />New Scan</button>
+    </div>}>{showDeleted ? "Removed runs stay private to your account. Restore one to reopen its findings and fixes." : "Choose a run to see its overview, findings, and fixes. Remove older runs with the trash button."}</PageHeading>
+    {historyError && <div className="feedback feedback-error" role="alert">{historyError}</div>}
+    <section className="panel history-panel">
+      <div className="history-head"><span>PROJECT / RUN</span><span>STARTED</span><span>RESULTS</span><span>STATUS</span><span /></div>
+      {runs.map(scan => <div className={`history-entry ${showDeleted ? "history-entry-removed" : ""}`} key={scan.id}>
+        <button className="history-row history-run" aria-label={`Open scan ${scan.number}: ${projectName(scan)}`} disabled={showDeleted} onClick={() => data.go("/history", scan.id)}>
+          <span className="history-project"><span className="project-symbol"><GitFork size={20} /></span><span><strong>{projectName(scan)}</strong><small>Run #{scan.number} · {scan.trigger === "fixed-version" ? "Fixed version" : scan.hosted ? "Source analysis" : scan.local ? "Original snapshot" : "Legacy scan"}</small></span></span>
+          <span className="metadata history-date">{date(scan.startedAt)}</span>
+          <span className="history-count"><strong>{scan.counts?.total ?? "—"}</strong> findings<small>{scan.counts?.verified ?? 0} verified fixes</small><small>{scan.counts?.bySeverity?.critical ?? 0} critical · {scan.counts?.bySeverity?.high ?? 0} high</small></span>
+          {showDeleted ? <Badge>Removed</Badge> : <Status value={scan.status} />}<ChevronRight className="history-open" size={18} />
+        </button>
+        <button type="button" className={`icon-button history-manage ${showDeleted ? "history-restore" : "history-remove"}`} disabled={Boolean(working) || (!showDeleted && ["queued", "running"].includes(scan.status))} aria-label={`${showDeleted ? "Restore" : "Remove"} run #${scan.number}: ${projectName(scan)}`} title={showDeleted ? "Restore run" : ["queued", "running"].includes(scan.status) ? "Stop this run before removing it" : "Remove run"} onClick={() => showDeleted ? restoreRun(scan) : setConfirmRun(scan)}>
+          {working === scan.id ? <LoaderCircle size={16} className="spin" /> : showDeleted ? <RotateCcw size={16} /> : <Trash2 size={16} />}
+        </button>
+      </div>)}
+      {!runs.length && <Empty icon={showDeleted ? Trash2 : History} title={loadingRemoved ? "Loading removed runs…" : showDeleted ? "Nothing in Recently deleted" : "Your scans will appear here"} action={!showDeleted && <button className="button button-primary" onClick={() => data.go("/new")}><Plus size={16} />Start your first scan</button>}>{showDeleted ? "Runs removed from history will appear here, where you can restore them." : "Each run saves its findings, fixes, and activity so you can revisit it here."}</Empty>}
+      <div className="table-footer"><span>{runs.length} {showDeleted ? "removed" : "saved"} scans</span><span>{data.runtime?.mode === "hosted" ? "Private account storage" : "Stored on your machine"}</span></div>
+    </section>
+    {confirmRun && <Modal className="history-remove-dialog" title={`Remove run #${confirmRun.number}?`} subtitle={projectName(confirmRun)} eyebrow="MANAGE RUN HISTORY" onClose={() => { if (!working) setConfirmRun(null); }}>
+      <div className="history-remove-summary"><span><Trash2 size={23} /></span><div><strong>{projectName(confirmRun)}</strong><p>{confirmRun.counts?.total ?? "—"} findings · {date(confirmRun.startedAt)}</p></div></div>
+      <p className="history-remove-explanation">This run will move to <strong>Recently deleted</strong>. Its findings and fixes will be hidden from your active history. You can restore the run later.</p>
+      <div className="history-remove-buttons"><button className="button button-secondary" disabled={Boolean(working)} onClick={() => setConfirmRun(null)}>Cancel</button><button className="button history-remove-confirm" disabled={Boolean(working)} onClick={removeRun}>{working ? <LoaderCircle size={16} className="spin" /> : <Trash2 size={16} />}{working ? "Removing…" : "Remove run"}</button></div>
+    </Modal>}
+  </>;
 }
 
 export function Regression({ data }) {

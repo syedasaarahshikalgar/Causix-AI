@@ -123,6 +123,19 @@ test("login protects API, screenshots and live events, and logout revokes the se
     const privateEvent = new Promise(resolve => socket.once("agent", resolve));
     bus.emit("agent", { scanId: "scan_private", message: "Private activity" });
     assert.equal((await privateEvent).message, "Private activity");
+    assert.equal((await fetch(base + "/api/scans/scan_private", { method: "DELETE", headers: secondHeader })).status, 404);
+    assert.equal((await fetch(base + "/api/scans/scan_private", { method: "DELETE", headers: header })).status, 200);
+    assert.deepEqual(await (await request("/api/scans", null, header)).json(), []);
+    const removed = await (await request("/api/scans?deleted=true", null, header)).json();
+    assert.equal(removed.length, 1); assert.ok(removed[0].deletedAt);
+    assert.deepEqual(await (await request("/api/scans?deleted=true", null, secondHeader)).json(), []);
+    for (const route of ["/api/scans/scan_private", "/api/scans/scan_private/events", "/api/bugs/bug_private", "/api/patches/patch_private", "/screenshots/scan_private_1.png"])
+      assert.equal((await request(route, null, header)).status, 404, route);
+    assert.equal((await request("/api/scans/scan_private/restore", {}, secondHeader)).status, 404);
+    assert.equal((await request("/api/scans/scan_private/restore", {}, header)).status, 200);
+    assert.equal((await request("/api/scans/scan_private", null, header)).status, 200);
+    await withOwner(firstUser.uid, () => store.insert("scans", { id: "scan_active", status: "running", startedAt: new Date().toISOString() }));
+    assert.equal((await fetch(base + "/api/scans/scan_active", { method: "DELETE", headers: header })).status, 409);
     const disconnected = new Promise((resolve) =>
       socket.once("disconnect", resolve),
     );

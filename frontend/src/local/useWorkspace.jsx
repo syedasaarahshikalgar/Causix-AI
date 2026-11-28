@@ -65,8 +65,9 @@ export function useWorkspace() {
   }, []);
   const refresh = useCallback(async () => {
     try {
-      await refreshScans();
-      if (current.current) await loadDetails(current.current);
+      const latest = await refreshScans();
+      if (current.current && latest.some(run => run.id === current.current)) await loadDetails(current.current);
+      else await loadDetails(null);
     } catch (err) {
       setError(err.message);
     }

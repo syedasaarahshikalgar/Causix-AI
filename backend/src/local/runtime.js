@@ -48,7 +48,7 @@ const esc = (s) =>
       ],
   );
 
-export async function attachLocalRuntime(app, server) {
+export async function attachLocalRuntime(app, server, { resetSessions = false } = {}) {
   config.publicApiUrl = `http://127.0.0.1:${server.address().port}`;
   config.clientOrigin = config.publicApiUrl;
   await initStore({ local: true });
@@ -80,6 +80,7 @@ export async function attachLocalRuntime(app, server) {
   const auth = createAccountAuth({
     file: path.join(config.dataDir, "accounts.sqlite"),
     legacyUsers: await store.find("users"),
+    resetSessions,
   });
   app.use("/api/auth", auth.router);
   app.use(["/api", "/screenshots"], auth.requireSession);
@@ -88,7 +89,8 @@ export async function attachLocalRuntime(app, server) {
   );
   app.use(["/api", "/screenshots"], wrap(async (req, _res, next) => {
     const match = req.path.match(/^\/(scans|bugs|patches)\/([^/]+)/);
-    if (match && !(await store.get(match[1], match[2])))
+    const restoring = req.method === "POST" && /^\/scans\/[^/]+\/restore$/.test(req.path);
+    if (match && !(await store.get(match[1], match[2], { includeDeleted: restoring })))
       throw httpError(404, "Record not found.");
     if (req.baseUrl === "/screenshots") {
       const scans = await store.find("scans");
@@ -99,6 +101,29 @@ export async function attachLocalRuntime(app, server) {
     next();
   }));
   const local = express.Router();
+  local.get("/scans", wrap(async (req, res) => {
+    const deleted = req.query.deleted === "true";
+    const scans = (await store.find("scans", { status: req.query.status || undefined }, { includeDeleted: deleted }))
+      .filter(scan => Boolean(scan.deletedAt) === deleted)
+      .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+    res.json(scans.map(safeScan));
+  }));
+  local.delete("/scans/:id", wrap(async (req, res) => {
+    const scan = await store.get("scans", req.params.id);
+    if (!scan) throw httpError(404, "Scan not found.");
+    if (["queued", "running"].includes(scan.status)) throw httpError(409, "Cancel this run and wait for it to stop before removing it.");
+    await store.update("scans", scan.id, { deletedAt: new Date().toISOString() });
+    store.flush?.();
+    req.app.get("causix-io")?.to(`user:${req.user.uid}`).emit("record", { collection: "scans", scanId: scan.id });
+    res.json({ ok: true });
+  }));
+  local.post("/scans/:id/restore", wrap(async (req, res) => {
+    const scan = await store.get("scans", req.params.id, { includeDeleted: true });
+    if (!scan) throw httpError(404, "Scan not found.");
+    await store.update("scans", scan.id, { deletedAt: null }, { includeDeleted: true });
+    store.flush?.();
+    res.json({ ok: true });
+  }));
   local.get(
     "/runtime/status",
     wrap(async (_req, res) => res.json(await readiness())),

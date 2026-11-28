@@ -55,7 +55,8 @@ export function Settings({ data, theme, setTheme, notify }) {
     <PageHeading eyebrow="YOUR PRIVATE WORKSPACE" title="Workspace settings">Hosted source analysis uses your account’s private SQLite-compatible storage.</PageHeading>
     <Readiness runtime={data.runtime} checking={data.checking} onCheck={data.checkRuntime} />
     <section className="panel"><PanelHeading icon={Monitor} title="Appearance" /><div className="panel-body"><div className="action-group">{["light", "dark", "system"].map(value => <button key={value} className={`button ${theme === value ? "button-primary" : "button-secondary"}`} aria-pressed={theme === value} onClick={() => setTheme(value)}>{value[0].toUpperCase() + value.slice(1)}</button>)}</div></div></section>
-    <section className="panel"><PanelHeading icon={ShieldCheck} title="Hosted capabilities" /><div className="panel-body"><p>Analyze a sample, an uploaded frontend folder, or a public GitHub repository. View private history, source findings, suggested diffs and reports.</p><p>Browser crawling, screenshots, builds, dependency audits, Git branches, runtime verification and AI assistance are available only in local Docker mode. No uploaded code is executed here.</p></div></section>
+    <section className="panel"><PanelHeading icon={ShieldCheck} title="Hosted capabilities" /><div className="panel-body"><p>Analyze a sample, an uploaded frontend folder, or a public GitHub repository. View private history, source findings, suggested diffs and reports.</p><p>Browser crawling, screenshots, builds, dependency audits, Git branches and runtime verification require local Docker mode. Optional Gemini/Groq assistance is available here when configured. No uploaded code is executed here.</p></div></section>
+    <HostedAiSettings runtime={data.runtime} notify={notify} />
   </>;
   return (
     <>
@@ -379,4 +380,36 @@ export function Settings({ data, theme, setTheme, notify }) {
       </section>
     </>
   );
+}
+
+function HostedAiSettings({ runtime, notify }) {
+  const [question, setQuestion] = useState('Explain the likely bug and suggest a minimal fix.');
+  const [snippet, setSnippet] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [answer, setAnswer] = useState(null);
+  const [asking, setAsking] = useState(false);
+  const configured = runtime?.ai?.configured;
+  const providers = runtime?.ai?.providers?.join(' / ') || 'Gemini or Groq';
+  return <section className="panel ai-panel hosted-ai-panel">
+    <PanelHeading icon={Sparkles} title="Optional AI assistance"><Badge tone={configured ? 'green' : 'neutral'}>{configured ? providers : 'NOT CONFIGURED'}</Badge></PanelHeading>
+    <div className="panel-body">
+      <p>Get likely-cause explanations, source patch suggestions and help with code snippets. Enable AI explicitly for each scan. Up to three findings are sent per scan, and every AI patch requires review.</p>
+      <p>Configure <code>GEMINI_API_KEY</code> or <code>GROQ_API_KEY</code> in Vercel Environment Variables, then redeploy. For local preview, add it to the root <code>.env</code> and restart. Set <code>GEMINI_MODEL</code> or <code>GROQ_MODEL</code> if needed. Keys stay on the server.</p>
+      <form className="snippet-form" onSubmit={async event => {
+        event.preventDefault();
+        if (!configured || !consent || asking) return;
+        setAsking(true); setAnswer(null);
+        try { setAnswer(await post('/chat', { message: question, snippet, allowAi: true })); }
+        catch (err) { notify(err.message, true); }
+        finally { setAsking(false); }
+      }}>
+        <label className="field">Ask about a snippet<input value={question} onChange={event => setQuestion(event.target.value)} maxLength={2000} required /></label>
+        <label className="field">Code snippet<textarea value={snippet} onChange={event => setSnippet(event.target.value)} maxLength={8000} rows={6} placeholder="Paste a small function to explain…" required /></label>
+        <label className="checkbox-field"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} disabled={!configured || asking} required /><span>Send this snippet and question to {providers}. Do not include secrets.</span></label>
+        <button className="button button-secondary" disabled={!configured || !consent || asking}>{asking ? <LoaderCircle size={16} className="spin" /> : <Sparkles size={16} />}{asking ? 'Asking AI…' : 'Explain with AI'}</button>
+        <small className="fine-print">This sends only your question and pasted snippet. It does not start a scan, execute code, or verify a fix.</small>
+        {answer && <div className="snippet-answer" role="status"><small>AI ASSISTED · {answer.provider} · {answer.model}</small><p style={{ whiteSpace: 'pre-wrap' }}>{answer.reply}</p></div>}
+      </form>
+    </div>
+  </section>;
 }

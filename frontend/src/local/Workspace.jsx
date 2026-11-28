@@ -1,5 +1,5 @@
 import { HOSTED } from "./environment.mjs";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BrowserRouter, Link, Navigate, useLocation } from "react-router-dom";
 import {
   Activity,
@@ -87,6 +87,57 @@ export default function App() {
     <BrowserRouter>
       <SessionGate>{(session) => <Workspace key={session.user.uid} session={session} />}</SessionGate>
     </BrowserRouter>
+  );
+}
+function ProfileMenu({ user, logout, loggingOut }) {
+  const [open, setOpen] = useState(false);
+  const container = useRef(null), trigger = useRef(null);
+  const location = useLocation();
+  useEffect(() => setOpen(false), [location.pathname, location.search]);
+  useEffect(() => {
+    if (!open) return;
+    const dismiss = event => {
+      if (!container.current?.contains(event.target)) setOpen(false);
+    };
+    const escape = event => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        trigger.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+  return (
+    <div className="profile-menu" ref={container}>
+      {open && (
+        <div className="profile-options" id="profile-options">
+          <div className="profile-account">
+            <small>SIGNED IN AS</small>
+            <strong>{user.name}</strong>
+            <span title={user.email}>{user.email}</span>
+          </div>
+          <button type="button" className="profile-signout" disabled={loggingOut} onClick={logout}>
+            {loggingOut ? <LoaderCircle size={16} className="spin" /> : <LogOut size={16} />}
+            {loggingOut ? "Logging out…" : "Log out"}
+          </button>
+        </div>
+      )}
+      <button type="button" ref={trigger} className="sidebar-footer profile-trigger" aria-label="Profile options" aria-expanded={open} aria-controls="profile-options" onClick={() => setOpen(value => !value)}>
+        <span className="team-avatar">{user.name.slice(0, 2).toUpperCase()}</span>
+        <span className="profile-label">
+          <strong title={user.name}>{user.name}</strong>
+          <small>Private account · Personal history</small>
+        </span>
+        <ChevronDown size={16} className={open ? "profile-chevron-open" : ""} />
+      </button>
+    </div>
   );
 }
 function Workspace({ session }) {
@@ -214,20 +265,7 @@ function Workspace({ session }) {
               Your machine. Your code.
             </p>
           </div>
-          <div className="sidebar-footer">
-            <span className="team-avatar">
-              {session.user.name.slice(0, 2).toUpperCase()}
-            </span>
-            <div>
-              <strong title={session.user.name}>{session.user.name}</strong>
-              <small>Private account · Personal history</small>
-            </div>
-            <ShieldCheck size={17} />
-          </div>
-          <button type="button" className="button button-secondary sidebar-logout" disabled={loggingOut} onClick={logout}>
-            {loggingOut ? <LoaderCircle size={16} className="spin" /> : <LogOut size={16} />}
-            {loggingOut ? "Logging out…" : "Log out"}
-          </button>
+          <ProfileMenu user={session.user} logout={logout} loggingOut={loggingOut} />
         </div>
       </aside>
       <div className="main-shell" inert={mobile ? true : undefined}>
@@ -249,16 +287,6 @@ function Workspace({ session }) {
             <strong>{TITLES[page]}</strong>
           </div>
           <div className="topbar-actions">
-            <button
-              type="button"
-              className="button button-secondary logout-button"
-              aria-label="Log out"
-              disabled={loggingOut}
-              onClick={logout}
-            >
-              {loggingOut ? <LoaderCircle size={16} className="spin" /> : <LogOut size={16} />}
-              <span>{loggingOut ? "Logging out…" : "Log out"}</span>
-            </button>
             <button
               className={`icon-button ${page === "/settings" ? "utility-active" : ""}`}
               aria-label="Readiness and settings"
@@ -539,6 +567,7 @@ function RunOverview({ data, notify }) {
           </article>
         ))}
       </section>
+      {scan.hosted && scan.request?.allowAi && <div className="info-strip"><Cpu size={17} /><span>{scan.analysis?.ai?.status === "completed" ? `AI assistance: ${scan.analysis.ai.provider} enhanced ${scan.analysis.ai.explained} finding explanations. All suggestions remain unverified.` : scan.analysis?.ai?.message || "AI assistance was unavailable. Source-analysis findings are preserved."}</span></div>}
       <LiveMonitor data={data} notify={notify} />
       {scan.status === "completed" && <Regression data={data} />}
     </>

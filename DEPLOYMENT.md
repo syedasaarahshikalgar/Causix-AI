@@ -1,6 +1,6 @@
 # Deploy Causix on Vercel Hobby
 
-The React frontend and the `/api` backend deploy together as **one Vercel project**. There is no separate backend host, Docker worker, GitHub Actions runner, or AI API key in this deployment.
+The React frontend and the `/api` backend deploy together as **one Vercel project**. There is no separate backend host, Docker worker, GitHub Actions runner, or mandatory AI API key in this deployment.
 
 ## What the hosted version does
 
@@ -10,7 +10,7 @@ The React frontend and the `/api` backend deploy together as **one Vercel projec
 - Show file/line locations, private scan history, source regression comparisons, suggested diffs and JSON/HTML/PDF/patch downloads.
 - Keep accounts and reports in persistent SQLite-compatible storage using Turso/libSQL.
 
-**Hosted analysis does not execute uploaded code.** It does not install dependencies, build a target app, crawl a running website, capture screenshots, audit installed dependencies, create Git branches, or verify runtime fixes. Suggested patches require review. Run the local Docker version for those checks.
+**Hosted analysis does not execute uploaded code.** It does not install dependencies, build a target app, crawl a running website, capture screenshots, audit installed dependencies, create Git branches, or verify runtime fixes. Optional Gemini/Groq assistance can explain findings and propose additional source fixes. Suggested patches require review. Run the local Docker version for those checks.
 
 ## 1. Create persistent storage
 
@@ -38,7 +38,29 @@ Do not put the token in frontend code or a variable beginning with `VITE_`. Do n
 
 The configured build command is `npm run build:vercel`, which selects the hosted interface. `/api/*` routes go to `api/index.js`; other routes serve the React app. API responses are never cached. A missing database configuration produces an explicit setup message.
 
-## 3. Upload and demo your folder
+## 3. Optional AI assistance
+
+Add one or both server environment variables in Vercel and redeploy:
+
+| Variable | Purpose |
+| --- | --- |
+| `GEMINI_API_KEY` | Enable Gemini explanations, patch suggestions and snippet help |
+| `GROQ_API_KEY` | Enable Groq, either alone or as a fallback |
+| `LLM_PROVIDERS` | Optional order, for example `gemini,groq` or `groq` |
+| `GEMINI_MODEL` | Optional Gemini model available to your API account |
+| `GROQ_MODEL` | Optional Groq model available to your API account |
+
+Use the same variables in the root `.env` for `npm run dev:hosted`, then restart. Never prefix keys with `VITE_`, put them in frontend source, or paste them into the snippet tool.
+
+Both local and hosted adapters default to `gemini-flash-lite-latest` and `llama-3.3-70b-versatile`; override these for your available models. Provider availability, access and quotas can change. See the official [Gemini models](https://ai.google.dev/gemini-api/docs/models) and [Groq models](https://console.groq.com/docs/models) lists. Ollama remains supported in full local mode; a Vercel function cannot reach Ollama at your computer's localhost.
+
+In New Scan, expand **Fix budget and optional AI** and check **Enhance explanations and patches with AI**. This explicitly opts into sending relevant source snippets (at most three findings, up to 1,000 characters per source snippet) to configured providers. Without this opt-in no model requests are made. Findings identify AI-assisted versus rule-based explanations; patches identify their generation method and remain unverified.
+
+The hosted AI operation has a 20-second overall budget, at most one short HTTP retry per provider, a temporary failure cooldown, response/schema validation and exact source-match checks. Invalid JavaScript patches are rejected. Provider errors, quota exhaustion or malformed replies leave source-analysis results available. You can request another AI suggestion within the per-finding attempt budget (maximum three, default two). AI operations are limited to 20 per account per hour. None of this executes a target build or verifies runtime behavior.
+
+Settings includes a separate **Explain with AI** snippet tool with its own explicit send-consent checkbox. Keys stay on the server; account history remains private. Provider usage may incur charges independently of Vercel; use provider quotas/spend controls suitable for your demo.
+
+## 4. Upload and demo your folder
 
 1. Log in, select **Local folder**, then choose `demo-app`.
 2. Leave Project subdirectory empty when the folder itself is the frontend root.
@@ -50,7 +72,7 @@ Hosted imports accept **500 files, 2 MiB of text source, 200 KiB per text file**
 
 Public GitHub import has the same source limits plus a maximum of 80 downloaded text files and an 18-second download budget. It uses GitHub's anonymous API and can encounter public rate limits. Import a downloaded frontend folder if that happens. A frontend subdirectory may be selected before inspection.
 
-## 4. Test the hosted experience locally
+## 5. Test the hosted experience locally
 
 ```bash
 npm ci
@@ -83,9 +105,12 @@ Troubleshooting:
 - **Folder cannot launch locally:** restart `npm run dev` to load the updated backend; check Docker readiness, or choose `npm run dev:hosted` for source-only analysis.
 - **Unsupported project:** select a small standalone frontend instead of an entire backend or workspace repository.
 - **Upload too large:** select the frontend folder and remove large generated/source files.
+- **AI unavailable:** check server-side keys, model access and provider quota, then redeploy/restart. Source checks still work without AI.
 - **No screenshots or verified fixes on Vercel:** these require the full local Docker scanner; source suggestions are intentionally unverified.
 - **Old local scans absent after login:** older records without account ownership remain preserved on disk but are hidden, rather than exposed to every account.
 
 Official references: [Vercel function limits](https://vercel.com/docs/functions/limitations), [Turso + Vercel](https://docs.turso.tech/integrations/vercel).
 
 The older optional GitHub Actions deployment is retained for reference in `docs/LEGACY_ACTIONS_DEPLOYMENT.md`; it is not used by this configuration.
+
+AI uses minimal thinking and short prompts. Each hosted AI operation permits at most three provider requests including retries, with up to 2,048 output tokens (768 for snippet explanations). Local mode defaults to four requests per scan and five per rolling minute. These application caps are separate from provider account quotas.

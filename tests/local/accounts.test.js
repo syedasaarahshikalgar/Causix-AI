@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
-import { AccountDatabase } from "../../backend/src/local/accounts.js";
+import { AccountDatabase, createAccountAuth } from "../../backend/src/local/accounts.js";
 
 const password = "Test-only Causix passphrase 2026!";
 const newAccount = {
@@ -120,4 +120,21 @@ test("previous local accounts migrate without changing passwords", () =>
     } finally {
       db.close();
     }
+  }));
+
+
+test("local startup reset rejects previous sessions while preserving accounts and fresh logins", () =>
+  temporary(async (file) => {
+    let auth = createAccountAuth({ file });
+    const user = await auth.accounts.signup(newAccount);
+    const oldToken = auth.accounts.createSession(user);
+    auth.close();
+    auth = createAccountAuth({ file, resetSessions: true });
+    try {
+      assert.equal(auth.accounts.session(oldToken), null);
+      const returningUser = await auth.accounts.login({ email: newAccount.email, password });
+      assert.equal(returningUser.uid, user.uid);
+      const newToken = auth.accounts.createSession(returningUser);
+      assert.equal(auth.accounts.session(newToken).uid, user.uid);
+    } finally { auth.close(); }
   }));

@@ -51,6 +51,7 @@ export class HostedDatabase {
     await this.query('INSERT INTO hosted_sessions VALUES (?, ?, ?)', [digest(token), user.uid, Date.now() + sessionAge]);
     return token;
   }
+  async revokeAllSessions() { await this.query('DELETE FROM hosted_sessions'); }
   async revoke(token) { if (token) await this.query('DELETE FROM hosted_sessions WHERE token_hash = ?', [digest(token)]); }
   async limit(key, maximum = 20, interval = 15 * 60 * 1000) {
     const now = Date.now();
@@ -61,13 +62,23 @@ export class HostedDatabase {
     const result = await this.query('INSERT INTO hosted_limits VALUES (?, 1, 0) ON CONFLICT(key) DO UPDATE SET count = count + 1 RETURNING count', [digest(`scan-number:${owner}`)]);
     return Number(result.rows[0].count);
   }
-  async get(kind, id, owner) {
+  async withLease(key, action) {
+    const leaseKey = digest(`lease:${key}`), now = Date.now(), until = now + 45000;
+    const lease = await this.query('INSERT INTO hosted_limits VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET expires_at = excluded.expires_at WHERE expires_at <= ? RETURNING key', [leaseKey, until, now]);
+    if (!lease.rows.length) throw fail(409, 'AI assistance is already running for this scan. Wait for it to finish.');
+    try { return await action(); }
+    finally { await this.query('DELETE FROM hosted_limits WHERE key = ? AND expires_at = ?', [leaseKey, until]); }
+  }
+  async get(kind, id, owner, { includeDeleted = false } = {}) {
     const row = (await this.query('SELECT payload FROM hosted_records WHERE kind = ? AND id = ? AND owner_id = ?', [kind, id, owner])).rows[0];
     if (!row) throw fail(404, 'Record not found.');
-    return JSON.parse(row.payload);
+    const value = JSON.parse(row.payload);
+    if (!includeDeleted && kind === 'scans' && value.deletedAt) throw fail(404, 'Record not found.');
+    if (!includeDeleted && kind === 'results') await this.get('scans', id, owner);
+    return value;
   }
-  async list(kind, owner) {
-    const rows = (await this.query('SELECT payload FROM hosted_records WHERE kind = ? AND owner_id = ? ORDER BY created_at DESC LIMIT 100', [kind, owner])).rows;
+  async list(kind, owner, { includeDeleted = false } = {}) {
+    const rows = (await this.query(`SELECT payload FROM hosted_records WHERE kind = ? AND owner_id = ? ${kind === 'scans' && !includeDeleted ? "AND json_extract(payload, '$.deletedAt') IS NULL" : ''} ORDER BY created_at DESC LIMIT 100`, [kind, owner])).rows;
     return rows.map(r => JSON.parse(r.payload));
   }
   async put(kind, value, owner) {

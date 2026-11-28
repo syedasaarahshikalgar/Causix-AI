@@ -112,7 +112,7 @@ export function PanelHeading({ icon: Icon, title, children }) {
     </div>
   );
 }
-export function Modal({ title, subtitle, onClose, children, wide = false }) {
+export function Modal({ title, subtitle, onClose, children, wide = false, className = "", eyebrow = "CHAIN OF EVIDENCE" }) {
   const ref = useRef(null),
     id = useId();
   useEffect(() => {
@@ -128,7 +128,7 @@ export function Modal({ title, subtitle, onClose, children, wide = false }) {
     <dialog
       ref={ref}
       aria-labelledby={id}
-      className={`modal ${wide ? "modal-wide" : ""}`}
+      className={`modal ${wide ? "modal-wide" : ""} ${className}`}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -140,7 +140,7 @@ export function Modal({ title, subtitle, onClose, children, wide = false }) {
       <div className="modal-body">
         <div className="modal-title">
           <div>
-            <span className="eyebrow">CHAIN OF EVIDENCE</span>
+            <span className="eyebrow">{eyebrow}</span>
             <h2 id={id}>{title}</h2>
             {subtitle && <p>{subtitle}</p>}
           </div>

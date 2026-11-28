@@ -382,21 +382,21 @@ export function Launch({ data, notify }) {
                         <option value={n} key={n}>
                           {n === 0
                             ? "Detect and locate only"
-                            : `${n} independent patches`}
+                            : HOSTED ? `${n} patch suggestions` : `${n} independent patches`}
                         </option>
                       ))}
                     </select>
                   </label>
                   <label className="field">
-                    {HOSTED ? "Runtime verification" : "Maximum attempts"}
+                    {HOSTED ? "AI suggestion attempts" : "Maximum attempts"}
                     <select
-                      disabled={HOSTED}
+                      disabled={HOSTED && !allowAi}
                       value={attempts}
                       onChange={(e) => setAttempts(Number(e.target.value))}
                     >
                       {[1, 2, 3].map((n) => (
                         <option value={n} key={n}>
-                          {HOSTED ? "Unavailable in hosted mode" : `${n} ${n === 1 ? "attempt" : "attempts"} per finding`}
+                          {`${n} ${n === 1 ? "attempt" : "attempts"} per finding`}
                         </option>
                       ))}
                     </select>
@@ -413,7 +413,7 @@ export function Launch({ data, notify }) {
                     <strong>Enhance explanations and patches with AI</strong>
                     <small>
                       {data.runtime?.ai.configured
-                        ? "Opt in to sending relevant source snippets to your configured provider."
+                        ? `Send relevant source snippets to ${data.runtime.ai.providers.join(" / ")}. ${HOSTED ? "Up to 3 findings per scan; suggestions are not runtime-verified." : "AI assistance is optional."}`
                         : "Optional provider not configured. Detection and supported rule fixes work without one."}
                     </small>
                   </span>

@@ -1,6 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
+import { DEFAULT_GEMINI_MODEL } from "../../shared/gemini.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 dotenv.config({ path: path.join(root, "../.env"), quiet: true });
@@ -24,7 +25,9 @@ export const config = {
   // LLM access always goes through llm/index.js, so switching provider is a config change.
   llmProviders: list(env.LLM_PROVIDERS, ["gemini", "groq", "ollama"]),
   geminiKey: env.GEMINI_API_KEY || "",
-  geminiModel: env.GEMINI_MODEL || "gemini-2.0-flash",
+  geminiModel: env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL,
+  aiMaxRequestsPerScan: Math.min(10, Math.max(1, Number.parseInt(env.AI_MAX_REQUESTS_PER_SCAN, 10) || 4)),
+  aiMaxRequestsPerMinute: Math.min(20, Math.max(1, Number.parseInt(env.AI_MAX_REQUESTS_PER_MINUTE, 10) || 5)),
   groqKey: env.GROQ_API_KEY || "",
   groqModel: env.GROQ_MODEL || "llama-3.3-70b-versatile",
   ollamaUrl: env.OLLAMA_URL || "",

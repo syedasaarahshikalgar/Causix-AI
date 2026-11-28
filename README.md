@@ -23,7 +23,7 @@ If the address is occupied, open the existing Causix window or stop that process
 CAUSIX_DEV_PORT=5174 npm run dev
 ```
 
-Ctrl+C stops the server, browser work, and active sandbox containers. Unfinished records are marked interrupted after restart. Frontend edits reload automatically; restart `npm run dev` after backend changes.
+Ctrl+C stops the server, browser work, and active sandbox containers. Unfinished records are marked interrupted after restart. Frontend edits reload automatically; restart `npm run dev` after backend changes. Each successful local startup (`npm run dev` or `npm run dev:hosted`) invalidates previous login sessions, so reopening the app shows the login page. Accounts and scan history are preserved.
 
 ## Browser workflow
 
@@ -57,7 +57,7 @@ Each patch lives on a separate managed Git branch. Verification first reproduces
 
 ## Persistence and exports
 
-Accounts and revocable 12-hour sessions are stored in `backend/data/accounts.sqlite`; passwords are salted scrypt hashes and session tokens are kept in HttpOnly cookies (only token hashes are stored in SQLite). Existing local accounts are imported automatically. Scans, imports, findings, reports, screenshots and live events are private to the signed-in account. Older records without ownership remain on disk but are hidden; they are never assigned to a new account automatically. Use the toolbar **Log out** action to end your session.
+Accounts and revocable 12-hour sessions are stored in `backend/data/accounts.sqlite`; passwords are salted scrypt hashes and session tokens are kept in HttpOnly cookies (only token hashes are stored in SQLite). Existing local accounts are imported automatically. Scans, imports, findings, reports, screenshots and live events are private to the signed-in account. Older records without ownership remain on disk but are hidden; they are never assigned to a new account automatically. Click your profile at the bottom of the navigation, then **Log out**, to end your session.
 
 Scan records remain in the existing local JSON store. Local records, imports, screenshots, and event history live under `backend/data/`; managed source and patch branches live under `backend/workspace/`. Existing owned local records are reused. Unowned legacy scan records are preserved but hidden for privacy. Do not delete these directories if you want to retain history. JSON, HTML, PDF, and unified patch downloads are available in the browser. Reopening the app restores saved investigations and activity.
 
@@ -93,6 +93,8 @@ See [implementation and validation status](docs/IMPLEMENTATION_STATUS.md), [arch
 
 ## One-project Vercel deployment
 
-See [DEPLOYMENT.md](DEPLOYMENT.md) for the Vercel Hobby configuration. The frontend and API deploy together. Hosted mode uses Turso/libSQL for persistent private accounts and history, and performs lightweight source analysis without executing uploaded code. Browser scans, Docker builds and runtime fix verification remain local.
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the Vercel Hobby configuration. The frontend and API deploy together. Hosted mode uses Turso/libSQL for persistent private accounts and history, and performs lightweight source analysis without executing uploaded code. Optional Gemini/Groq assistance provides explanations, source suggestions and snippet help when enabled. Browser scans, Docker builds and runtime fix verification remain local.
 
 Use `npm run dev:hosted` to preview the hosted mode locally without Docker; it has its own development SQLite database. Use `npm run build:vercel` to build its UI.
+
+In **Scan History**, use the trash button to move a stopped run to **Recently deleted**. This hides its findings, reports, screenshots and fixes until you restore it. Only the owning account can remove or restore the run; active runs must be stopped first. The stored run is retained for recovery. Restart the development server after backend changes.

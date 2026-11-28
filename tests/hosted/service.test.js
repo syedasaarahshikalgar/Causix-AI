@@ -49,6 +49,17 @@ test('hosted folder analysis works without Docker and isolates accounts, reports
     assert.match(html.headers.get('content-type'), /text\/html/);
     assert.match(await html.text(), /No browser/);
     assert.equal((await request('/projects/import', { name: 'Bad', files: [{ path: '.env', content: 'secret' }] }, alice)).status, 400);
+    const remove = cookie => fetch(base + `/api/scans/${scan.id}`, { method: 'DELETE', headers: { Cookie: cookie } });
+    assert.equal((await remove(bob)).status, 404);
+    assert.equal((await remove(alice)).status, 200);
+    assert.ok(!(await (await request('/scans', null, alice)).json()).some(s => s.id === scan.id));
+    assert.equal((await (await request('/scans?deleted=true', null, alice)).json())[0].id, scan.id);
+    assert.deepEqual(await (await request('/scans?deleted=true', null, bob)).json(), []);
+    for (const route of [`/scans/${scan.id}`, `/scans/${scan.id}/report`, `/scans/${scan.id}/events`, `/bugs?scanId=${scan.id}`, `/patches?scanId=${scan.id}`]) assert.equal((await request(route, null, alice)).status, 404, route);
+    assert.equal((await request(`/regression?scanId=${repeat.id}`, null, alice)).status, 200);
+    assert.equal((await request(`/scans/${scan.id}/restore`, {}, bob)).status, 404);
+    assert.equal((await request(`/scans/${scan.id}/restore`, {}, alice)).status, 200);
+    assert.equal((await request(`/scans/${scan.id}`, null, alice)).status, 200);
     await request('/auth/logout', {}, alice);
     assert.equal((await request('/scans', null, alice)).status, 401);
     // Reopen the same SQLite file, simulating a cold function with persisted storage.
@@ -61,4 +72,22 @@ test('hosted folder analysis works without Docker and isolates accounts, reports
     await new Promise(resolve => server.close(resolve));
     client.close(); fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+
+test('hosted preview startup can revoke all sessions without deleting accounts or run history', async () => {
+  const client = localSqlClient();
+  const database = new HostedDatabase(client);
+  try {
+    const password = 'Preview-only passphrase!';
+    const user = await database.signup({ name: 'Preview', email: 'preview@example.test', password, confirmPassword: password });
+    const token = await database.newSession(user);
+    await database.put('scans', { id: 'saved-run', createdAt: new Date().toISOString() }, user.uid);
+    assert.equal((await database.session(token)).uid, user.uid);
+    await database.revokeAllSessions();
+    assert.equal(await database.session(token), null);
+    assert.equal((await database.login({ email: user.email, password })).uid, user.uid);
+    assert.equal((await database.get('scans', 'saved-run', user.uid)).id, 'saved-run');
+    assert.equal((await database.session(await database.newSession(user))).uid, user.uid);
+  } finally { client.close(); }
 });

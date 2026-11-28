@@ -2,10 +2,10 @@
 // Answers come from the LLM when one is configured, with a deterministic fallback
 // that reads the same data, so the widget is useful even with no API keys.
 import { store } from "./store.js";
-import { generate } from "./llm/index.js";
+import { generate, NO_PROVIDER } from "./llm/index.js";
 import { getHistory } from "./events.js";
 
-const NO_LLM = /^No LLM provider is configured/;
+const noLlm = text => text === NO_PROVIDER;
 
 async function resolveScan(scanId) {
   if (scanId) return store.get("scans", scanId);
@@ -74,7 +74,7 @@ export async function answer({ message, scanId, snippet }) {
   if (snippet) {
     const code = String(snippet).slice(0, 8000);
     const reply = await generate({ system: "You are a senior engineer helping debug code. Be concise and concrete.", prompt: `${text || "Explain this code and point out likely bugs."}\n\n\`\`\`\n${code}\n\`\`\`` });
-    return { reply: NO_LLM.test(reply) ? "Explaining code needs an LLM provider. Add GEMINI_API_KEY (or GROQ_API_KEY) to backend/.env and restart the backend." : reply, mode: "snippet" };
+    return { reply, mode: "snippet" };
   }
 
   const scan = await resolveScan(scanId);
@@ -88,6 +88,6 @@ export async function answer({ message, scanId, snippet }) {
   } catch {
     reply = "";
   }
-  if (!reply || NO_LLM.test(reply)) return { reply: ruleAnswer(text, scan, ctx), scanId: scan?.id, mode: "rules" };
+  if (!reply || noLlm(reply)) return { reply: ruleAnswer(text, scan, ctx), scanId: scan?.id, mode: "rules" };
   return { reply, scanId: scan?.id, mode: "llm" };
 }

@@ -32,10 +32,12 @@ try {
     const client = localSqlClient(path.join(dataDir, "hosted-preview.sqlite"));
     const database = new HostedDatabase(client);
     await database.ready;
+    // A deliberate local restart always starts at login, preserving accounts/results.
+    await database.revokeAllSessions();
     app.use(createHostedApp(database));
     runtime = { close: async () => client.close() };
     console.log("Hosted source-analysis preview · local SQLite storage · no Docker required");
-  } else runtime = await attachLocalRuntime(app, server);
+  } else runtime = await attachLocalRuntime(app, server, { resetSessions: true });
   vite = await createServer({
     configFile: "frontend/vite.config.js",
     root: "frontend",
