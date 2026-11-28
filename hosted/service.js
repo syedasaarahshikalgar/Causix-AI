@@ -1,4 +1,5 @@
 import express from 'express';
+import { birthdayLetter } from '../backend/src/personal/birthday.js';
 import crypto from 'node:crypto';
 import { z, ZodError } from 'zod';
 import { configuredDatabase, fail, sessionAge } from './database.js';
@@ -83,6 +84,7 @@ export function createHostedApp(database, { ai = createHostedAi() } = {}) {
     res.json({ ok: true });
   }));
   app.use('/api', (req, res, next) => req.user ? next() : res.status(401).json({ error: 'Please log in.' }));
+  app.get('/api/personal/birthday', birthdayLetter);
   app.get('/api/auth/me', (req, res) => res.json({ user: req.user }));
   app.get('/api/runtime/status', (_req, res) => res.json({ mode: 'hosted', ready: true, checks: [{ id: 'storage', name: 'Private SQLite-compatible storage', ok: true }, { id: 'analysis', name: 'Source analyzer ready · no Docker required', ok: true }], limits: { maxFiles: 500, maxMiB: 2, maxPatches: 5, maxPages: 10, maxAttempts: AI_LIMITS.attempts, maxMinutes: 1 }, ai: ai.status() }));
   async function saveProject(input, owner, previous) {

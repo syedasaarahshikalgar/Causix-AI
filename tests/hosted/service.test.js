@@ -26,6 +26,19 @@ test('hosted folder analysis works without Docker and isolates accounts, reports
   try {
     assert.equal((await request('/scans')).status, 401);
     const alice = await signup('Alice'), bob = await signup('Bob');
+    assert.equal((await request('/personal/birthday')).status, 401);
+    assert.equal((await request('/personal/birthday', null, alice)).status, 404);
+    for (const email of ['syedasaara5@gmail.com', 'zain6060khan@gmail.com']) {
+      const response = await request('/auth/signup', { name: 'Birthday reader', email, password, confirmPassword: password });
+      const cookie = response.headers.get('set-cookie').split(';')[0];
+      const letter = await request('/personal/birthday', null, cookie);
+      assert.equal(letter.status, 200);
+      assert.match(letter.headers.get('cache-control'), /private, no-store/);
+      assert.equal((await letter.json()).name, 'Saarah');
+      await request('/auth/logout', {}, cookie);
+      assert.equal((await request('/personal/birthday', null, cookie)).status, 401);
+    }
+
     const runtime = await (await request('/runtime/status', null, alice)).json();
     assert.equal(runtime.ready, true); assert.equal(runtime.mode, 'hosted');
     const upload = await request('/projects/import', { name: 'demo-app', files: [{ path: 'index.html', content: '<html><img src="missing.png"><a href="https://example.com" target="_blank">Visit</a></html>' }] }, alice);

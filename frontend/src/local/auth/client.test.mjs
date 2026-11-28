@@ -8,6 +8,8 @@ test("login redirects preserve workspace deep links and reject external destinat
     "/history?scan=scan-1&tab=fixes",
   );
   assert.equal(safeReturnPath("/settings"), "/settings");
+  assert.equal(safeReturnPath("/saarah/birthday/wish"), "/saarah/birthday/wish");
+  assert.equal(safeReturnPath("/saarah/birthday/wish/../../new"), "/new");
   assert.equal(safeReturnPath("/findings?scan=old-run"), "/findings?scan=old-run");
   for (const value of [
     "https://other.test",

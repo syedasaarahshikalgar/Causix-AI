@@ -1,5 +1,6 @@
 import { HOSTED } from "../environment.mjs";
 export function safeReturnPath(value) {
+  if (value === "/saarah/birthday/wish") return value;
   return typeof value === "string" &&
     /^\/(new|history|settings|monitor|overview|findings|explorer|fixes|patches)(\?|$)/.test(value)
     ? value

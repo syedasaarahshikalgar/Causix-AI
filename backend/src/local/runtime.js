@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { birthdayLetter } from "../personal/birthday.js";
 import path from "node:path";
 import express from "express";
 import { Server } from "socket.io";
@@ -84,6 +85,7 @@ export async function attachLocalRuntime(app, server, { resetSessions = false } 
   });
   app.use("/api/auth", auth.router);
   app.use(["/api", "/screenshots"], auth.requireSession);
+  app.get("/api/personal/birthday", birthdayLetter);
   app.use(["/api", "/screenshots"], (req, res, next) =>
     withOwner(req.user.uid, () => next()),
   );

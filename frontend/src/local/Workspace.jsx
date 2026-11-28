@@ -1,5 +1,5 @@
 import { HOSTED } from "./environment.mjs";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BrowserRouter, Link, Navigate, useLocation } from "react-router-dom";
 import {
   Activity,
@@ -82,12 +82,15 @@ function useTheme() {
   }, [theme]);
   return [theme, setTheme];
 }
+const BirthdayWish = lazy(() => import("../personal/BirthdayWish"));
 export default function App() {
-  return (
-    <BrowserRouter>
-      <SessionGate>{(session) => <Workspace key={session.user.uid} session={session} />}</SessionGate>
-    </BrowserRouter>
-  );
+  return <BrowserRouter><AppDestination /></BrowserRouter>;
+}
+function AppDestination() {
+  const location = useLocation();
+  if (location.pathname === "/saarah/birthday/wish")
+    return <Suspense fallback={<div role="status" style={{ minHeight: "100vh", background: "#fff9ed", color: "#30413b", display: "grid", placeItems: "center" }}>One little moment…</div>}><BirthdayWish /></Suspense>;
+  return <SessionGate>{(session) => <Workspace key={session.user.uid} session={session} />}</SessionGate>;
 }
 function ProfileMenu({ user, logout, loggingOut }) {
   const [open, setOpen] = useState(false);

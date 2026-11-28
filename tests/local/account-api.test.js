@@ -70,6 +70,19 @@ test("login protects API, screenshots and live events, and logout revokes the se
     assert.equal(firstUser.name, input.name);
     const secondSignup = await request("/api/auth/signup", { ...input, name: "Second Student", email: "second@example.test" });
     const secondHeader = { Cookie: secondSignup.headers.get("set-cookie").split(";")[0] };
+    assert.equal((await request("/api/personal/birthday")).status, 401);
+    assert.equal((await request("/api/personal/birthday", null, header)).status, 404);
+    for (const email of ["syedasaara5@gmail.com", "zain6060khan@gmail.com"]) {
+      const allowed = await request("/api/auth/signup", { ...input, email });
+      const allowedCookie = { Cookie: allowed.headers.get("set-cookie").split(";")[0] };
+      const letter = await request("/api/personal/birthday", null, allowedCookie);
+      assert.equal(letter.status, 200);
+      assert.match(letter.headers.get("cache-control"), /private, no-store/);
+      assert.equal(letter.headers.get("x-robots-tag"), "noindex, nofollow, noarchive");
+      assert.equal((await letter.json()).name, "Saarah");
+      await request("/api/auth/logout", {}, allowedCookie);
+      assert.equal((await request("/api/personal/birthday", null, allowedCookie)).status, 401);
+    }
     const { store, withOwner } = await import("../../backend/src/store.js");
     await store.insert("scans", { id: "legacy_unowned", status: "completed", startedAt: new Date().toISOString() });
     await withOwner(firstUser.uid, async () => {
