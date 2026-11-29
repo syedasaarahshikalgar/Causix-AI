@@ -57,6 +57,24 @@ io.use(async (socket, next) => {
 bus.on("agent", (event) => io.emit("agent", event));
 bus.on("pipeline", (payload) => io.emit("pipeline", payload));
 
+server.once("error", async (err) => {
+  if (err.code !== "EADDRINUSE") throw err;
+
+  try {
+    const response = await fetch(`http://127.0.0.1:${config.port}/api/health`);
+    const health = await response.json();
+    if (response.ok && health.ok) {
+      console.log(`Causix AI backend is already running on http://localhost:${config.port}`);
+      process.exit(0);
+    }
+  } catch {
+    // The port belongs to another process or no longer responds.
+  }
+
+  console.error(`Port ${config.port} is already in use by another process. Stop that process or set PORT to a free port.`);
+  process.exit(1);
+});
+
 server.listen(config.port, () => {
   console.log(`Causix AI backend on http://localhost:${config.port}`);
   console.log(`  auth: ${authMode === "firebase" ? "Firebase" : authMode === "local" ? "local accounts (development)" : "OPEN demo mode"}`);

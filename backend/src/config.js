@@ -15,7 +15,7 @@ export const config = {
   dataDir: path.resolve(env.DATA_DIR || path.join(root, "data")),
   workDir: path.resolve(env.WORK_DIR || path.join(root, "workspace")),
 
-  mongoUri: env.MONGODB_URI || "",
+  mongoUri: (env.MONGODB_URI || "").trim(),
   mongoDb: env.MONGODB_DB || "causix",
   firebaseProjectId,
   authProvider: env.AUTH_PROVIDER || (firebaseProjectId ? "firebase" : "local"),
